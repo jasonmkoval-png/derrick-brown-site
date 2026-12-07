@@ -1,3 +1,5 @@
+import { SHOWN_TESTIMONIALS } from "@/data/testimonials";
+
 /**
  * Site-wide settings: name, navigation and the Virtual Programs link.
  */
@@ -38,6 +40,8 @@ export type NavItem = {
 export const NAV_ITEMS: NavItem[] = [
   { label: "About", href: "/#about" },
   { label: "Approach", href: "/#approach" },
+  // Only listed when there are testimonials to show (see data/testimonials.ts).
+  ...(SHOWN_TESTIMONIALS.length > 0 ? [{ label: "Testimonials", href: "/#testimonials" }] : []),
   { label: "Packages", href: "/#packages" },
   { label: "Locations", href: "/#locations" },
   { label: "Sign In", href: "/account" },

@@ -5,6 +5,7 @@ import { Hero } from "@/components/home/Hero";
 import { HowItWorks } from "@/components/home/HowItWorks";
 import { Locations } from "@/components/home/Locations";
 import { Packages } from "@/components/home/Packages";
+import { Testimonials } from "@/components/home/Testimonials";
 import { VirtualPrograms } from "@/components/home/VirtualPrograms";
 import { cacheLife } from "next/cache";
 import { getLocations, getPackages } from "@/lib/data";
@@ -27,6 +28,7 @@ export default async function HomePage() {
       <Hero featured={packages.find((p) => p.highlight)} locations={locations} />
       <About />
       <Approach />
+      <Testimonials />
       <Packages packages={packages} />
       <HowItWorks />
       <Locations locations={locations} />

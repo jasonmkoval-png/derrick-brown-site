@@ -310,13 +310,13 @@ function DayColumn({
           {openings.map((o, i) => (
             <li key={i}>
               Open {formatClock(minutesToTime(o.start))}–{formatClock(minutesToTime(o.end))} ·{" "}
-              {o.loc.name.split(" ")[0]}
+              {shortGym(o.loc.name)}
             </li>
           ))}
           {blocks.map((b) => (
             <li key={b.id} className="text-danger/90">
               Blocked{b.reason ? `: ${b.reason}` : ""}
-              {b.locationId ? ` · ${locations.find((l) => l.id === b.locationId)?.name.split(" ")[0] ?? ""}` : ""}
+              {b.locationId ? ` · ${shortGym(locations.find((l) => l.id === b.locationId)?.name)}` : ""}
             </li>
           ))}
         </ul>
@@ -334,6 +334,16 @@ function DayColumn({
   );
 }
 
+/**
+ * Short gym name for the calendar: the first word of the name, unless the
+ * gym is listed here. Add an entry to give a gym a custom short name.
+ */
+const SHORT_GYM_NAMES: Record<string, string> = {
+  "tomlinson south meridian ymca": "South",
+};
+const shortGym = (name: string | undefined) =>
+  name ? SHORT_GYM_NAMES[name.trim().toLowerCase()] ?? name.split(" ")[0] : "";
+
 const skill = (v: string) => SKILL_LEVELS.find((s) => s.value === v)?.label.split(" — ")[0] ?? v;
 
 function BookingCard({ detail }: { detail: BookingDetail }) {
@@ -349,7 +359,7 @@ function BookingCard({ detail }: { detail: BookingDetail }) {
         </span>
         <span className="block truncate text-sm font-semibold">{names}</span>
         <span className="block truncate text-[0.7rem] text-fg-muted">
-          {pkg?.name.replace(" Package", "")} · {location?.name.split(" ")[0]}
+          {pkg?.name.replace(" Package", "")} · {shortGym(location?.name)}
         </span>
       </summary>
       <div className="space-y-3 border-t border-line p-3 text-xs text-fg-muted">
