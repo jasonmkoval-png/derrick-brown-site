@@ -23,7 +23,7 @@ export default function AdminPage() {
 
       <p className="eyebrow">Admin</p>
       <h1 className="display mt-4 text-5xl sm:text-6xl">
-        Derrick&rsquo;s <span className="text-primary">dashboard</span>
+        Dashboard
       </h1>
       <p className="mt-4 max-w-2xl text-fg-muted">
         Set when and where you train, block off time, and see every booking. Changes show up on the booking page
