@@ -1,0 +1,409 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { Alert, Spinner } from "@/components/ui/form";
+import { openWindowsForDate } from "@/lib/availability";
+import {
+  cancelBooking,
+  getAvailabilityRules,
+  getBlockedTimes,
+  getBookings,
+  getLocations,
+  type BookingDetail,
+} from "@/lib/data";
+import { useAsync, useDataVersion } from "@/lib/hooks";
+import {
+  addDays,
+  formatClock,
+  formatDateString,
+  formatTime,
+  minutesToTime,
+  startOfWeek,
+  toLocalDate,
+  zonedTimeToUtc,
+} from "@/lib/time";
+import type { AvailabilityRule, BlockedTime, Location } from "@/lib/types";
+import { SKILL_LEVELS } from "@/lib/validation";
+import { LinkButton, useSaver, SaveMessage } from "./ui";
+
+type View = "week" | "month";
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function monthRange(anchor: string) {
+  const first = `${anchor.slice(0, 7)}-01`;
+  let last = first;
+  while (addDays(last, 1).slice(0, 7) === first.slice(0, 7)) last = addDays(last, 1);
+  return { first, last, from: startOfWeek(first), to: addDays(startOfWeek(last), 6) };
+}
+
+function rangeLabel(view: View, anchor: string) {
+  if (view === "month") {
+    const [y, m] = anchor.split("-").map(Number);
+    return `${MONTHS[m - 1]} ${y}`;
+  }
+  const from = startOfWeek(anchor);
+  return `${formatDateString(from)} – ${formatDateString(addDays(from, 6))}`;
+}
+
+export function CalendarTab() {
+  const version = useDataVersion();
+  const today = toLocalDate(new Date());
+  const [view, setView] = useState<View>("week");
+  const [anchor, setAnchor] = useState(today);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+
+  const range =
+    view === "week"
+      ? { from: startOfWeek(anchor), to: addDays(startOfWeek(anchor), 6) }
+      : { from: monthRange(anchor).from, to: monthRange(anchor).to };
+
+  const bookings = useAsync(
+    () => getBookings({ fromDate: range.from, toDate: range.to }),
+    [range.from, range.to, version],
+  );
+  const meta = useAsync(
+    async () => ({
+      rules: await getAvailabilityRules(),
+      locations: await getLocations({ includeInactive: true }),
+      blocked: await getBlockedTimes(),
+    }),
+    [version],
+  );
+
+  const step = (dir: 1 | -1) => {
+    setSelectedDay(null);
+    if (view === "week") setAnchor(addDays(anchor, 7 * dir));
+    else {
+      const [y, m] = anchor.split("-").map(Number);
+      const t = new Date(Date.UTC(y, m - 1 + dir, 1));
+      setAnchor(`${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-01`);
+    }
+  };
+
+  const byDay = new Map<string, BookingDetail[]>();
+  for (const b of bookings.data ?? []) {
+    const d = toLocalDate(new Date(b.booking.start));
+    byDay.set(d, [...(byDay.get(d) ?? []), b]);
+  }
+  const days = Array.from({ length: view === "week" ? 7 : dayCount(range.from, range.to) }, (_, i) =>
+    addDays(range.from, i),
+  );
+  const inRangeCount =
+    view === "week"
+      ? (bookings.data?.length ?? 0)
+      : (bookings.data ?? []).filter((b) => toLocalDate(new Date(b.booking.start)).slice(0, 7) === anchor.slice(0, 7))
+          .length;
+
+  return (
+    <div>
+      {/* Toolbar */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => step(-1)}
+            aria-label={`Previous ${view}`}
+            className="grid h-10 w-10 place-items-center border border-line text-mist hover:border-gold hover:text-gold"
+          >
+            ←
+          </button>
+          <button
+            type="button"
+            onClick={() => step(1)}
+            aria-label={`Next ${view}`}
+            className="grid h-10 w-10 place-items-center border border-line text-mist hover:border-gold hover:text-gold"
+          >
+            →
+          </button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setAnchor(today);
+              setSelectedDay(null);
+            }}
+          >
+            Today
+          </Button>
+          <h2 className="ml-2 font-display text-xl font-bold uppercase tracking-wide sm:text-2xl" aria-live="polite">
+            {rangeLabel(view, anchor)}
+          </h2>
+        </div>
+        <div className="flex items-center gap-4">
+          <p className="text-sm text-mist">
+            {bookings.loading ? "…" : inRangeCount} {inRangeCount === 1 ? "session" : "sessions"}
+          </p>
+          <div role="group" aria-label="Calendar view" className="flex border border-line">
+            {(["week", "month"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => {
+                  setView(v);
+                  setSelectedDay(null);
+                }}
+                className={`px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${view === v ? "bg-gold text-gold-ink" : "text-mist hover:text-chalk"}`}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {bookings.error && (
+        <div className="mt-6">
+          <Alert title="Couldn't load bookings">Please refresh the page.</Alert>
+        </div>
+      )}
+      {!bookings.data || !meta.data ? (
+        <div role="status" className="mt-8 flex items-center gap-3 text-mist">
+          <Spinner /> Loading calendar…
+        </div>
+      ) : view === "week" ? (
+        <div className="mt-6 grid gap-px border border-line bg-line lg:grid-cols-7">
+          {days.map((d) => (
+            <DayColumn key={d} date={d} today={today} bookings={byDay.get(d) ?? []} {...meta.data!} />
+          ))}
+        </div>
+      ) : (
+        <>
+          <div className="mt-6 grid grid-cols-7 gap-px border border-line bg-line">
+            {DOW.map((d) => (
+              <div
+                key={d}
+                className="bg-night py-2 text-center text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-fog"
+              >
+                {d}
+              </div>
+            ))}
+            {days.map((d) => {
+              const list = byDay.get(d) ?? [];
+              const inMonth = d.slice(0, 7) === anchor.slice(0, 7);
+              const open = meta.data!.locations.some(
+                (l) => l.active && openWindowsForDate(meta.data!.rules, l.id, d).length > 0,
+              );
+              const selected = d === selectedDay;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setSelectedDay(selected ? null : d)}
+                  className={`flex min-h-20 flex-col items-start gap-1 p-2 text-left transition-colors sm:min-h-24 sm:p-3 ${
+                    selected
+                      ? "bg-steel outline outline-1 -outline-offset-1 outline-gold"
+                      : inMonth
+                        ? "bg-slate hover:bg-steel"
+                        : "bg-night text-fog hover:bg-slate"
+                  }`}
+                >
+                  {/* Visible: day number. Screen readers: full date, count, open status. */}
+                  <span className="sr-only">{formatDateString(d, "long")}: </span>
+                  <span
+                    aria-hidden="true"
+                    className={`text-sm font-semibold ${d === today ? "grid h-6 w-6 place-items-center bg-gold text-gold-ink" : ""}`}
+                  >
+                    {Number(d.slice(8))}
+                  </span>
+                  {list.length > 0 ? (
+                    <span className="mt-auto bg-gold/20 px-1.5 py-0.5 text-[0.65rem] font-semibold text-gold">
+                      {list.length}
+                      <span className="sr-only sm:not-sr-only"> {list.length === 1 ? "session" : "sessions"}</span>
+                    </span>
+                  ) : (
+                    <span className="sr-only">0 sessions</span>
+                  )}
+                  {open && <span className="sr-only">, open for booking</span>}
+                  {open && list.length === 0 && <span aria-hidden="true" className="mt-auto h-1 w-4 bg-line-strong" />}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-3 flex items-center gap-2 text-xs text-fog">
+            <span aria-hidden="true" className="h-1 w-4 bg-line-strong" /> Open for booking, no sessions yet. Select a
+            day to see details.
+          </p>
+          {selectedDay && (
+            <div className="mt-6 border border-line">
+              <DayColumn
+                date={selectedDay}
+                today={today}
+                bookings={byDay.get(selectedDay) ?? []}
+                {...meta.data}
+                expanded
+              />
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function dayCount(from: string, to: string) {
+  let n = 1;
+  for (let d = from; d < to; d = addDays(d, 1)) n++;
+  return n;
+}
+
+function DayColumn({
+  date,
+  today,
+  bookings,
+  rules,
+  locations,
+  blocked,
+  expanded,
+}: {
+  date: string;
+  today: string;
+  bookings: BookingDetail[];
+  rules: AvailabilityRule[];
+  locations: Location[];
+  blocked: BlockedTime[];
+  expanded?: boolean;
+}) {
+  const dayStart = zonedTimeToUtc(date, "00:00").getTime();
+  const dayEnd = zonedTimeToUtc(addDays(date, 1), "00:00").getTime();
+  const openings = locations
+    .filter((l) => l.active)
+    .flatMap((l) => openWindowsForDate(rules, l.id, date).map((w) => ({ loc: l, ...w })));
+  const blocks = blocked.filter((b) => Date.parse(b.start) < dayEnd && Date.parse(b.end) > dayStart);
+  const isToday = date === today;
+  const past = date < today;
+
+  return (
+    <div className={`flex flex-col bg-slate p-4 lg:min-h-40 ${past ? "opacity-70" : ""}`}>
+      <h3 className="flex items-baseline gap-2">
+        <span
+          className={`text-[0.65rem] font-semibold uppercase tracking-[0.16em] ${isToday ? "text-gold" : "text-fog"}`}
+        >
+          {expanded ? formatDateString(date, "long") : formatDateString(date).split(",")[0]}
+        </span>
+        {!expanded && (
+          <span className={`font-display text-2xl font-bold ${isToday ? "text-gold" : ""}`}>
+            {Number(date.slice(8))}
+          </span>
+        )}
+        {isToday && <span className="sr-only">(today)</span>}
+      </h3>
+
+      {(openings.length > 0 || blocks.length > 0) && (
+        <ul className="mt-3 space-y-1 text-[0.7rem] leading-snug text-fog">
+          {openings.map((o, i) => (
+            <li key={i}>
+              Open {formatClock(minutesToTime(o.start))}–{formatClock(minutesToTime(o.end))} ·{" "}
+              {o.loc.name.split(" ")[0]}
+            </li>
+          ))}
+          {blocks.map((b) => (
+            <li key={b.id} className="text-danger/90">
+              Blocked{b.reason ? `: ${b.reason}` : ""}
+              {b.locationId ? ` · ${locations.find((l) => l.id === b.locationId)?.name.split(" ")[0] ?? ""}` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <ul className="mt-3 space-y-2">
+        {bookings.map((b) => (
+          <li key={b.booking.id}>
+            <BookingCard detail={b} />
+          </li>
+        ))}
+      </ul>
+      {bookings.length === 0 && <p className="mt-3 text-xs text-fog">No sessions</p>}
+    </div>
+  );
+}
+
+const skill = (v: string) => SKILL_LEVELS.find((s) => s.value === v)?.label.split(" — ")[0] ?? v;
+
+function BookingCard({ detail }: { detail: BookingDetail }) {
+  const { booking, athletes, customer, location, package: pkg } = detail;
+  const saver = useSaver();
+  const names = athletes.map((a) => a.name).join(", ") || "Athlete";
+
+  return (
+    <details className="group border-l-2 border-gold bg-steel">
+      <summary className="cursor-pointer list-none p-2.5 marker:hidden [&::-webkit-details-marker]:hidden">
+        <span className="block text-xs font-semibold text-gold">
+          {formatTime(booking.start)}–{formatTime(booking.end)}
+        </span>
+        <span className="block truncate text-sm font-semibold">{names}</span>
+        <span className="block truncate text-[0.7rem] text-mist">
+          {pkg?.name.replace(" Package", "")} · {location?.name.split(" ")[0]}
+        </span>
+      </summary>
+      <div className="space-y-3 border-t border-line p-3 text-xs text-mist">
+        <div>
+          <p className="font-semibold text-chalk">{location?.name}</p>
+          <p>
+            {pkg?.name} · {pkg?.sessionMinutes} min
+          </p>
+        </div>
+        <ul className="space-y-0.5">
+          {athletes.map((a) => (
+            <li key={a.id}>
+              <span className="text-chalk">{a.name}</span> · {a.age} · {skill(a.skillLevel)}
+            </li>
+          ))}
+        </ul>
+        {customer && (
+          <div>
+            <p className="text-chalk">{customer.name}</p>
+            <p>
+              <a
+                className="underline underline-offset-2 hover:text-gold"
+                href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`}
+              >
+                {customer.phone}
+              </a>
+            </p>
+            <p className="break-all">
+              <a className="underline underline-offset-2 hover:text-gold" href={`mailto:${customer.email}`}>
+                {customer.email}
+              </a>
+            </p>
+          </div>
+        )}
+        {booking.notes && <p className="whitespace-pre-line italic">“{booking.notes}”</p>}
+        <div className="flex flex-col gap-1 pt-1">
+          <LinkButton
+            tone="danger"
+            label={`Cancel session for ${names}`}
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Cancel ${names}'s session on ${formatDateString(toLocalDate(new Date(booking.start)))} at ${formatTime(booking.start)}? The session credit goes back to their account.`,
+                )
+              ) {
+                void saver.run(() => cancelBooking(booking.id, { by: "admin" }));
+              }
+            }}
+          >
+            Cancel session
+          </LinkButton>
+          <SaveMessage message={saver.message} />
+        </div>
+      </div>
+    </details>
+  );
+}

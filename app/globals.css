@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+/*
+ * Coach Derrick design system
+ * ---------------------------
+ * Dark, confident base. One accent (refined gold, from THE CODE's #f9bd68 /
+ * #e0bd78 family) used sparingly for CTAs and highlights.
+ */
+@theme {
+  /* Base surfaces, darkest to lightest */
+  --color-ink: #07090c;          /* page background */
+  --color-night: #0c1016;        /* alternating sections */
+  --color-slate: #121821;        /* cards */
+  --color-steel: #1a2330;        /* raised / hover */
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-line-strong: rgb(255 255 255 / 0.16);
+
+  /* Type */
+  --color-chalk: #f4f2ed;        /* primary text (warm white) */
+  --color-mist: #aab3bf;         /* secondary text, 8.9:1 on ink */
+  --color-fog: #7d8794;          /* tertiary text, 5.3:1 on ink */
+
+  /* Accent: refined gold */
+  --color-gold: #e3bc74;
+  --color-gold-bright: #efcd8f;
+  --color-gold-deep: #b8924b;
+  --color-gold-ink: #1a1307;     /* text placed on gold */
+
+  /* Feedback */
+  --color-danger: #f08a7e;
+  --color-success: #7fd1a4;
+
+  --font-display: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem; /* keep anchored sections clear of the sticky header */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-ink text-chalk font-sans antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--color-gold);
+    color: var(--color-gold-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Condensed athletic display type */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.005em;
+    line-height: 0.92;
+  }
+
+  /* Small uppercase label above headings */
+  .eyebrow {
+    @apply inline-flex items-center gap-3 text-xs font-semibold uppercase text-gold;
+    letter-spacing: 0.22em;
+  }
+  .eyebrow::before {
+    content: "";
+    @apply block h-px w-8 bg-gold;
+  }
+}
+
+/*
+ * Motion. Subtle, and only when the visitor hasn't asked for reduced motion.
+ * .reveal uses scroll-driven animation where supported (no JavaScript);
+ * other browsers simply show the content without animating.
+ */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.9s var(--ease-out-expo) both;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+  }
+}
+
+@utility container-site {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 76rem;
+  padding-inline: 1.25rem;
+  @media (width >= 40rem) {
+    padding-inline: 2rem;
+  }
+}

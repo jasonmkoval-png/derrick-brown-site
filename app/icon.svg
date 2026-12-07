@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Coach Derrick monogram. TODO: replace if Derrick has a logo. -->
+  <rect width="64" height="64" fill="#07090c"/>
+  <rect x="4" y="4" width="56" height="56" fill="none" stroke="#e3bc74" stroke-width="3"/>
+  <text x="32" y="43" text-anchor="middle" font-family="'Arial Narrow', Arial, sans-serif" font-weight="700" font-size="28" fill="#e3bc74" letter-spacing="-1">CD</text>
+</svg>

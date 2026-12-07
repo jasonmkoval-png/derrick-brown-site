@@ -1,0 +1,216 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import type { ReactNode } from "react";
+import { ButtonLink, Button } from "@/components/ui/Button";
+import { Alert, Spinner } from "@/components/ui/form";
+import { getAccountByEmail, getBooking } from "@/lib/data";
+import { directionsUrl, fullAddress, sessionsLabel } from "@/lib/format";
+import { useAsync, useIsClient } from "@/lib/hooks";
+import { downloadIcs } from "@/lib/ics";
+import { formatLongDate, formatTimeRange } from "@/lib/time";
+
+function Heading({ eyebrow, children }: { eyebrow: string; children: ReactNode }) {
+  return (
+    <div className="mb-10">
+      <p className="eyebrow">{eyebrow}</p>
+      <h1 className="display mt-4 text-5xl sm:text-6xl">{children}</h1>
+    </div>
+  );
+}
+
+export function Confirmation() {
+  const isClient = useIsClient();
+  return isClient ? (
+    <ConfirmationBody />
+  ) : (
+    <>
+      <Heading eyebrow="Booking">Your booking</Heading>
+      <Loading />
+    </>
+  );
+}
+
+function Loading() {
+  return (
+    <div role="status" className="flex items-center gap-3 border border-line bg-slate p-8 text-mist">
+      <Spinner /> Loading your booking…
+    </div>
+  );
+}
+
+function ConfirmationBody() {
+  // TODO: Stripe Checkout — Stripe will redirect here with ?session_id=…;
+  // look the booking up by that id on the server instead.
+  const id = useSearchParams().get("booking") ?? "";
+  const state = useAsync(async () => {
+    const detail = await getBooking(id);
+    if (!detail?.customer) return { detail, remaining: 0 };
+    const account = await getAccountByEmail(detail.customer.email);
+    const purchase = account?.purchases.find((p) => p.purchase.id === detail.booking.purchaseId);
+    return { detail, remaining: purchase?.creditsRemaining ?? 0 };
+  }, [id]);
+
+  if (state.loading)
+    return (
+      <>
+        <Heading eyebrow="Booking">Your booking</Heading>
+        <Loading />
+      </>
+    );
+
+  const detail = state.data?.detail;
+  if (!detail || state.error) {
+    return (
+      <div className="max-w-xl">
+        <Heading eyebrow="Booking">Booking not found</Heading>
+        <Alert tone="info" title="We couldn't find that booking">
+          This link may be incomplete, or the booking was made in another browser. While the site is in test mode,
+          bookings are saved only in the browser where they were made.
+        </Alert>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <ButtonLink href="/account" variant="secondary">
+            My account
+          </ButtonLink>
+          <ButtonLink href="/book">Book a session</ButtonLink>
+        </div>
+      </div>
+    );
+  }
+
+  const { booking, package: pkg, location, athletes, customer } = detail;
+  const remaining = state.data?.remaining ?? 0;
+
+  const addToCalendar = () =>
+    downloadIcs({
+      uid: `${booking.id}@coach-derrick`,
+      start: booking.start,
+      end: booking.end,
+      title: `Basketball training with Coach Derrick${pkg ? ` (${pkg.name})` : ""}`,
+      location: location ? `${location.name}, ${fullAddress(location)}` : undefined,
+      description: [
+        athletes.length ? `Athlete${athletes.length > 1 ? "s" : ""}: ${athletes.map((a) => a.name).join(", ")}` : "",
+        "Bring water, basketball shoes and your best effort.",
+        "Do Your Best, Forget the Rest.",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    });
+
+  return (
+    <>
+      <Heading eyebrow="Booking confirmed">
+        You&rsquo;re <span className="text-gold">booked</span>
+      </Heading>
+      <div className="grid gap-12 lg:grid-cols-[1fr_22rem] lg:gap-14">
+        <div>
+          <div role="status" className="flex items-center gap-4">
+            <span aria-hidden="true" className="grid h-12 w-12 place-items-center bg-gold text-gold-ink">
+              <svg viewBox="0 0 16 16" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="m3 8.5 3 3 7-7" />
+              </svg>
+            </span>
+            <p className="text-lg text-chalk">
+              Payment received. Your first session is booked.
+              {customer && (
+                <span className="block text-sm text-mist">Confirmation details go to {customer.email}.</span>
+              )}
+            </p>
+          </div>
+
+          <div className="mt-10 border border-line bg-slate p-6 sm:p-8">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">First session</p>
+            <p className="display mt-3 text-4xl">{formatLongDate(booking.start)}</p>
+            <p className="mt-1 text-lg text-mist">{formatTimeRange(booking.start, booking.end)}</p>
+
+            <dl className="mt-8 grid gap-6 border-t border-line pt-6 sm:grid-cols-2">
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">Location</dt>
+                <dd className="mt-2">
+                  <span className="font-semibold">{location?.name}</span>
+                  {location && (
+                    <>
+                      <span className="block text-sm text-mist">{fullAddress(location)}</span>
+                      <a
+                        href={directionsUrl(location)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-block text-xs font-semibold uppercase tracking-[0.14em] text-chalk underline decoration-gold/50 underline-offset-4 hover:text-gold"
+                      >
+                        Get directions<span className="sr-only"> (opens Google Maps in a new tab)</span> ↗
+                      </a>
+                    </>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">Package</dt>
+                <dd className="mt-2">
+                  <span className="font-semibold">{pkg?.name}</span>
+                  {pkg && (
+                    <span className="block text-sm text-mist">
+                      {sessionsLabel(pkg)} · {pkg.sessionMinutes} min each
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">
+                  {athletes.length > 1 ? "Athletes" : "Athlete"}
+                </dt>
+                <dd className="mt-2 font-semibold">{athletes.map((a) => a.name).join(", ")}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">Booking reference</dt>
+                <dd className="mt-2 font-mono text-sm text-mist">{booking.id.slice(-8).toUpperCase()}</dd>
+              </div>
+            </dl>
+
+            <div className="mt-8 flex flex-col gap-3 border-t border-line pt-6 sm:flex-row">
+              <Button onClick={addToCalendar}>Add to calendar (.ics)</Button>
+              <ButtonLink href="/account" variant="secondary">
+                View my account
+              </ButtonLink>
+            </div>
+          </div>
+        </div>
+
+        <aside aria-labelledby="next-h" className="border border-line bg-night p-7">
+          <h2 id="next-h" className="text-xs font-semibold uppercase tracking-[0.22em] text-gold">
+            Next steps
+          </h2>
+          {/* TODO: Derrick to confirm these instructions. */}
+          <ol className="mt-5 space-y-5">
+            {remaining > 0 && (
+              <li>
+                <p className="font-semibold">
+                  Book your other {remaining} {remaining === 1 ? "session" : "sessions"}
+                </p>
+                <p className="mt-1 text-sm text-mist">
+                  They&rsquo;re saved in your account. Sign in with {customer?.email ?? "your email"} to schedule them.
+                </p>
+              </li>
+            )}
+            <li>
+              <p className="font-semibold">Come ready to work</p>
+              <p className="mt-1 text-sm text-mist">
+                Bring water, basketball shoes and a ball if you have one. Arrive a few minutes early to warm up.
+              </p>
+            </li>
+            <li>
+              <p className="font-semibold">Need to change something?</p>
+              <p className="mt-1 text-sm text-mist">
+                You can cancel from your account up to the booking notice period before your session.
+              </p>
+            </li>
+            <li>
+              <p className="font-semibold">Keep working between sessions</p>
+              <p className="mt-1 text-sm text-mist">Use THE CODE, Derrick&rsquo;s free virtual programs.</p>
+            </li>
+          </ol>
+          <p className="display mt-8 text-2xl text-gold">Do your best, forget the rest.</p>
+        </aside>
+      </div>
+    </>
+  );
+}

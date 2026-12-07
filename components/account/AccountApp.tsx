@@ -1,0 +1,424 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState, type FormEvent } from "react";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Alert, Field, Spinner, TextInput } from "@/components/ui/form";
+import { setAccountEmail, useAccountEmail } from "@/lib/account-session";
+import {
+  cancelBooking,
+  DataError,
+  getAccountByEmail,
+  getSettings,
+  type BookingDetail,
+  type PurchaseSummary,
+} from "@/lib/data";
+import { directionsUrl, fullAddress } from "@/lib/format";
+import { useAsync, useDataVersion, useIsClient } from "@/lib/hooks";
+import { downloadIcs } from "@/lib/ics";
+import { formatLongDate, formatShortDate, formatTimeRange } from "@/lib/time";
+import type { Slot } from "@/lib/types";
+import { SKILL_LEVELS } from "@/lib/validation";
+import { BookCreditFlow } from "./BookCreditFlow";
+
+export function AccountApp() {
+  const isClient = useIsClient();
+  const email = useAccountEmail();
+  if (!isClient) return <Loading />;
+  return email ? <Account email={email} /> : <SignIn />;
+}
+
+function Loading({ label = "Loading your account…" }: { label?: string }) {
+  return (
+    <div role="status" className="flex items-center gap-3 border border-line bg-slate p-8 text-mist">
+      <Spinner /> {label}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- sign in
+
+function SignIn() {
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string>();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      setError("Enter the email you used when booking, like name@example.com.");
+      return;
+    }
+    setAccountEmail(email);
+  };
+  return (
+    <div className="grid gap-10 lg:grid-cols-[1fr_1fr]">
+      <form onSubmit={submit} noValidate className="border border-line bg-slate p-6 sm:p-8">
+        <h2 className="font-display text-3xl font-bold uppercase tracking-wide">Sign in</h2>
+        <p className="mt-2 text-mist">See your remaining sessions and upcoming bookings.</p>
+        <Field id="acct-email" label="Email used at booking" error={error} className="mt-6">
+          {(a) => (
+            <TextInput
+              {...a}
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              invalid={!!error}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setError(undefined);
+              }}
+            />
+          )}
+        </Field>
+        <Button type="submit" arrow className="mt-6 w-full sm:w-auto">
+          Continue
+        </Button>
+        {/* TODO: Supabase — send a one-time sign-in link/code instead. */}
+        <p className="mt-5 text-xs text-fog">
+          Test mode: there&rsquo;s no password or emailed link yet, and accounts are saved only in this browser.
+        </p>
+      </form>
+      <div className="flex flex-col justify-center">
+        <p className="eyebrow">New here?</p>
+        <p className="display mt-4 text-4xl">Your account is created when you book.</p>
+        <p className="mt-4 max-w-md text-mist">
+          Buy a package and book your first session. The rest are saved here to schedule anytime.
+        </p>
+        <ButtonLink href="/book" arrow className="mt-8 self-start">
+          Book a session
+        </ButtonLink>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- account
+
+function Account({ email }: { email: string }) {
+  const version = useDataVersion();
+  const state = useAsync(
+    async () => ({ account: await getAccountByEmail(email), settings: await getSettings() }),
+    [email, version],
+  );
+  const [booking, setBooking] = useState<string | null>(null); // purchase id being booked
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+
+  if (state.error) return <Alert title="We couldn't load your account">Please refresh the page and try again.</Alert>;
+  if (!state.data) return <Loading />;
+
+  const { account, settings } = state.data;
+  if (!account) {
+    return (
+      <div className="max-w-xl">
+        <Alert tone="info" title={`No bookings found for ${email}`}>
+          Check the spelling, or use the email you entered at checkout. In test mode, bookings are only saved in the
+          browser where they were made.
+        </Alert>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Button variant="secondary" onClick={() => setAccountEmail(null)}>
+            Try another email
+          </Button>
+          <ButtonLink href="/book">Book a session</ButtonLink>
+        </div>
+      </div>
+    );
+  }
+
+  const { customer, purchases, upcoming, past, athletes, creditsRemaining } = account;
+  const withCredits = purchases.filter((p) => p.creditsRemaining > 0);
+  const lastLocationId = upcoming[0]?.booking.locationId ?? past[0]?.booking.locationId;
+
+  const showNotice = (text: string) => {
+    setNotice(text);
+    requestAnimationFrame(() => noticeRef.current?.focus());
+  };
+
+  return (
+    <div className="space-y-12">
+      {/* Greeting + stats */}
+      <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p className="text-mist">Signed in as {customer.email}</p>
+          <p className="display mt-2 text-4xl sm:text-5xl">Welcome back, {customer.name.split(" ")[0]}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAccountEmail(null)}
+          className="self-start text-xs font-semibold uppercase tracking-[0.14em] text-fog underline underline-offset-4 hover:text-mist md:self-auto"
+        >
+          Sign out
+        </button>
+      </div>
+
+      <dl className="grid grid-cols-2 gap-px border border-line bg-line md:grid-cols-3">
+        <div className="bg-slate p-5 sm:p-6">
+          <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">Sessions left</dt>
+          <dd className="mt-2 font-display text-5xl font-bold text-gold">{creditsRemaining}</dd>
+        </div>
+        <div className="bg-slate p-5 sm:p-6">
+          <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">Upcoming</dt>
+          <dd className="mt-2 font-display text-5xl font-bold">{upcoming.length}</dd>
+        </div>
+        <div className="col-span-2 bg-slate p-5 sm:p-6 md:col-span-1">
+          <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">
+            {athletes.length > 1 ? "Athletes" : "Athlete"}
+          </dt>
+          <dd className="mt-2 text-sm">
+            {athletes.map((a) => (
+              <span key={a.id} className="block">
+                <span className="font-semibold">{a.name}</span>
+                <span className="text-mist">
+                  {" "}
+                  · {a.age} · {SKILL_LEVELS.find((s) => s.value === a.skillLevel)?.label.split(" — ")[0]}
+                </span>
+              </span>
+            ))}
+          </dd>
+        </div>
+      </dl>
+
+      {notice && (
+        <div ref={noticeRef} tabIndex={-1} className="focus:outline-none">
+          <Alert tone="success" title={notice} />
+        </div>
+      )}
+
+      {/* Packages & credits */}
+      <section aria-labelledby="pk-h">
+        <h2 id="pk-h" className="font-display text-3xl font-bold uppercase tracking-wide">
+          Your packages
+        </h2>
+        {withCredits.length === 0 && (
+          <p className="mt-3 text-mist">
+            You&rsquo;ve used all your sessions.{" "}
+            <Link href="/#packages" className="text-gold underline underline-offset-4">
+              Choose a new package
+            </Link>{" "}
+            to keep training.
+          </p>
+        )}
+        <ul className="mt-6 space-y-4">
+          {purchases.map((p) => (
+            <li key={p.purchase.id}>
+              <PurchaseCard
+                summary={p}
+                onBook={() => {
+                  setBooking(p.purchase.id);
+                  setNotice(null);
+                }}
+                disabled={!!booking}
+              />
+              {booking === p.purchase.id && p.package && (
+                <div className="mt-4">
+                  <BookCreditFlow
+                    customerId={customer.id}
+                    purchaseId={p.purchase.id}
+                    pkg={p.package}
+                    remaining={p.creditsRemaining}
+                    defaultLocationId={lastLocationId}
+                    onClose={() => setBooking(null)}
+                    onBooked={(slot: Slot) => {
+                      setBooking(null);
+                      showNotice(`Booked: ${formatShortDate(slot.start)}, ${formatTimeRange(slot.start, slot.end)}`);
+                    }}
+                  />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Upcoming */}
+      <section aria-labelledby="up-h">
+        <h2 id="up-h" className="font-display text-3xl font-bold uppercase tracking-wide">
+          Upcoming sessions
+        </h2>
+        {upcoming.length === 0 ? (
+          <p className="mt-4 border border-dashed border-line-strong p-5 text-mist">
+            No sessions booked.
+            {withCredits.length > 0 && " Use “Book a session” on a package above to schedule one."}
+          </p>
+        ) : (
+          <ul className="mt-6 space-y-3">
+            {upcoming.map((d) => (
+              <UpcomingRow
+                key={d.booking.id}
+                detail={d}
+                noticeHours={settings.minNoticeHours}
+                onCancelled={() => showNotice("Session cancelled. The session is back in your account to book again.")}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Past */}
+      {past.length > 0 && (
+        <section aria-labelledby="past-h">
+          <details className="group">
+            <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+              <h2
+                id="past-h"
+                className="inline font-display text-2xl font-bold uppercase tracking-wide text-mist group-open:text-chalk"
+              >
+                Past sessions ({past.length})
+              </h2>
+              <span
+                aria-hidden="true"
+                className="ml-2 inline-block text-gold transition-transform group-open:rotate-90"
+              >
+                ›
+              </span>
+            </summary>
+            <ul className="mt-4 divide-y divide-line border-y border-line">
+              {past.map((d) => (
+                <li key={d.booking.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
+                  <span className="font-semibold">{formatShortDate(d.booking.start)}</span>
+                  <span className="text-mist">
+                    {formatTimeRange(d.booking.start, d.booking.end)} · {d.location?.name}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function PurchaseCard({
+  summary,
+  onBook,
+  disabled,
+}: {
+  summary: PurchaseSummary;
+  onBook: () => void;
+  disabled: boolean;
+}) {
+  const { purchase, package: pkg, creditsTotal, creditsRemaining } = summary;
+  const used = creditsTotal - creditsRemaining;
+  return (
+    <div
+      className={`border p-5 sm:p-6 ${creditsRemaining > 0 ? "border-line bg-slate" : "border-line bg-night opacity-75"}`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="font-display text-2xl font-bold uppercase tracking-wide">{pkg?.name ?? "Package"}</p>
+          <p className="text-sm text-mist">
+            Purchased {formatShortDate(purchase.createdAt)} · {pkg?.sessionMinutes} min sessions
+          </p>
+        </div>
+        <p className="text-right">
+          <span className="font-display text-4xl font-bold">{creditsRemaining}</span>
+          <span className="text-mist"> of {creditsTotal} left</span>
+        </p>
+      </div>
+      <div
+        className="mt-4 flex gap-1"
+        role="img"
+        aria-label={`${used} of ${creditsTotal} sessions used or booked, ${creditsRemaining} left`}
+      >
+        {Array.from({ length: creditsTotal }, (_, i) => (
+          <span key={i} className={`h-1.5 flex-1 ${i < used ? "bg-gold" : "bg-line-strong"}`} />
+        ))}
+      </div>
+      {creditsRemaining > 0 && (
+        <Button size="sm" className="mt-5" arrow onClick={onBook} disabled={disabled}>
+          Book a session
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function UpcomingRow({
+  detail,
+  noticeHours,
+  onCancelled,
+}: {
+  detail: BookingDetail;
+  noticeHours: number;
+  onCancelled: () => void;
+}) {
+  const { booking, location, package: pkg, athletes } = detail;
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const label = `${formatLongDate(booking.start)}, ${formatTimeRange(booking.start, booking.end)}`;
+
+  const cancel = async () => {
+    if (!window.confirm(`Cancel your session on ${label}?`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await cancelBooking(booking.id, { by: "athlete" });
+      onCancelled();
+    } catch (err) {
+      setError(err instanceof DataError ? err.message : "Couldn't cancel. Please try again.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <li className="border border-line bg-slate p-5 sm:p-6">
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div>
+          <p className="display text-2xl sm:text-3xl">{formatLongDate(booking.start)}</p>
+          <p className="text-mist">{formatTimeRange(booking.start, booking.end)}</p>
+          {location && (
+            <p className="mt-3 text-sm">
+              <span className="font-semibold">{location.name}</span>
+              <span className="text-mist"> · {fullAddress(location)}</span>
+            </p>
+          )}
+          <p className="mt-1 text-sm text-mist">
+            {pkg?.name} · {athletes.map((a) => a.name).join(", ")}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-x-5 gap-y-2 md:flex-col md:items-end">
+          <button
+            type="button"
+            onClick={() =>
+              downloadIcs({
+                uid: `${booking.id}@coach-derrick`,
+                start: booking.start,
+                end: booking.end,
+                title: `Basketball training with Coach Derrick${pkg ? ` (${pkg.name})` : ""}`,
+                location: location ? `${location.name}, ${fullAddress(location)}` : undefined,
+              })
+            }
+            className="text-xs font-semibold uppercase tracking-[0.14em] text-mist underline decoration-line-strong underline-offset-4 hover:text-gold"
+          >
+            Add to calendar<span className="sr-only"> for {label}</span>
+          </button>
+          {location && (
+            <a
+              href={directionsUrl(location)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-semibold uppercase tracking-[0.14em] text-mist underline decoration-line-strong underline-offset-4 hover:text-gold"
+            >
+              Directions<span className="sr-only"> to {location.name} (opens in a new tab)</span> ↗
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={cancel}
+            disabled={busy}
+            className="text-xs font-semibold uppercase tracking-[0.14em] text-danger/90 underline decoration-danger/40 underline-offset-4 hover:text-danger disabled:opacity-50"
+          >
+            Cancel<span className="sr-only"> session on {label}</span>
+          </button>
+        </div>
+      </div>
+      {error && (
+        <p role="alert" className="mt-4 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <p className="mt-4 text-xs text-fog">Cancel up to {noticeHours} hours before the session starts.</p>
+    </li>
+  );
+}

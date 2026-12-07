@@ -1,0 +1,7 @@
+# THE CODE (Virtual Programs) must stay byte-for-byte unchanged:
+# never convert line endings in these files.
+public/programs/** -text
+
+# Binary assets
+*.ico binary
+*.ttf binary

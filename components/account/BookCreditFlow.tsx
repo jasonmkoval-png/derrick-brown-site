@@ -1,0 +1,160 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { LocationStep } from "@/components/booking/steps";
+import { StepShell } from "@/components/booking/StepShell";
+import { TimeStep } from "@/components/booking/TimeStep";
+import { Button } from "@/components/ui/Button";
+import { Alert, Spinner } from "@/components/ui/form";
+import { bookWithCredit, DataError, getLocations } from "@/lib/data";
+import { fullAddress } from "@/lib/format";
+import { useAsync, useDataVersion } from "@/lib/hooks";
+import { formatLongDate, formatTimeRange } from "@/lib/time";
+import type { Package, Slot } from "@/lib/types";
+
+type Step = "location" | "time" | "confirm";
+
+/**
+ * Book one of a purchase's remaining sessions: gym -> time -> confirm.
+ * No payment: it uses a session credit.
+ */
+export function BookCreditFlow({
+  customerId,
+  purchaseId,
+  pkg,
+  remaining,
+  defaultLocationId,
+  onClose,
+  onBooked,
+}: {
+  customerId: string;
+  purchaseId: string;
+  pkg: Package;
+  remaining: number;
+  defaultLocationId?: string;
+  onClose: () => void;
+  onBooked: (slot: Slot) => void;
+}) {
+  const version = useDataVersion();
+  const locations = useAsync(() => getLocations(), [version]);
+  const [step, setStep] = useState<Step>("location");
+  const [locationId, setLocationId] = useState<string | null>(defaultLocationId ?? null);
+  const [slot, setSlot] = useState<Slot | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    boxRef.current?.scrollIntoView({ block: "start", behavior: "auto" });
+    headingRef.current?.focus({ preventScroll: true });
+  }, [step]);
+
+  const location = locations.data?.find((l) => l.id === locationId) ?? null;
+
+  const confirm = async () => {
+    if (!slot || !location) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await bookWithCredit({ customerId, purchaseId, locationId: location.id, start: slot.start });
+      onBooked(slot);
+    } catch (err) {
+      setError(err instanceof DataError ? err.message : "Something went wrong. Please try again.");
+      setBusy(false);
+      if (err instanceof DataError && err.code === "SLOT_TAKEN") {
+        setSlot(null);
+        setStep("time");
+      }
+    }
+  };
+
+  return (
+    <div ref={boxRef} className="scroll-mt-28 border border-gold/50 bg-night p-5 sm:p-8">
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">Book a session</p>
+          <p className="mt-1 text-sm text-mist">
+            {pkg.name} · {remaining} {remaining === 1 ? "session" : "sessions"} left · {pkg.sessionMinutes} min
+          </p>
+        </div>
+        <Button size="sm" variant="ghost" onClick={onClose}>
+          Close
+        </Button>
+      </div>
+
+      {error && (
+        <div className="mb-6">
+          <Alert title="Couldn't book that time">{error}</Alert>
+        </div>
+      )}
+
+      {!locations.data ? (
+        <div role="status" className="flex items-center gap-3 text-mist">
+          <Spinner /> Loading…
+        </div>
+      ) : step === "location" ? (
+        <LocationStep
+          ref={headingRef}
+          locations={locations.data}
+          selectedId={locationId}
+          onSelect={(id) => {
+            if (id !== locationId) setSlot(null);
+            setLocationId(id);
+            setStep("time");
+          }}
+          onBack={onClose}
+        />
+      ) : step === "time" && location ? (
+        <TimeStep
+          key={location.id}
+          ref={headingRef}
+          pkg={pkg}
+          location={location}
+          selected={slot}
+          onSelect={(s) => {
+            setSlot(s);
+            setError(null);
+            setStep("confirm");
+          }}
+          onChangeLocation={(id) => {
+            setLocationId(id);
+            setSlot(null);
+          }}
+          onBack={() => setStep("location")}
+        />
+      ) : slot && location ? (
+        <StepShell
+          ref={headingRef}
+          title="Confirm session"
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setStep("time")} disabled={busy}>
+                ← Back
+              </Button>
+              <Button onClick={confirm} disabled={busy}>
+                {busy ? (
+                  <>
+                    <Spinner /> Booking…
+                  </>
+                ) : (
+                  "Confirm booking"
+                )}
+              </Button>
+            </>
+          }
+        >
+          <div className="border border-line bg-slate p-5 sm:p-6">
+            <p className="display text-3xl">{formatLongDate(slot.start)}</p>
+            <p className="mt-1 text-mist">{formatTimeRange(slot.start, slot.end)}</p>
+            <p className="mt-4 font-semibold">{location.name}</p>
+            <p className="text-sm text-mist">{fullAddress(location)}</p>
+            <p className="mt-4 text-sm text-fog">
+              Uses 1 of your {remaining} remaining {remaining === 1 ? "session" : "sessions"}. No payment needed.
+            </p>
+          </div>
+        </StepShell>
+      ) : null}
+    </div>
+  );
+}

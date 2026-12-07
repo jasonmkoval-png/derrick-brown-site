@@ -1,0 +1,164 @@
+/**
+ * Shared data types. Each one is shaped like a Supabase table row
+ * (see supabase/schema.sql), so swapping mock data for the database later
+ * only changes lib/data/, not the UI.
+ *
+ * Conventions:
+ * - Money is whole cents (18000 = $180) to avoid rounding errors.
+ * - Instants (a precise moment) are ISO 8601 strings in UTC: "2026-12-08T23:00:00.000Z".
+ * - Local calendar dates are "YYYY-MM-DD" and wall-clock times are "HH:MM"
+ *   (24-hour), both in America/Boise time (see lib/time.ts).
+ */
+
+// ---------------------------------------------------------------- catalog
+
+export type Package = {
+  id: string; // stable slug, used in URLs: /book?package=light
+  name: string;
+  description: string;
+  /** Minimum and maximum athletes per session. */
+  athletesMin: number;
+  athletesMax: number;
+  sessions: number;
+  sessionMinutes: number;
+  priceCents: number;
+  /** Optional ribbon on the card, e.g. "Recommended". */
+  badge?: string;
+  /** Visually emphasised card. */
+  highlight?: boolean;
+  /** Short line under the description, e.g. "Small-group training". */
+  note?: string;
+  active: boolean;
+  sortOrder: number;
+};
+
+export type Location = {
+  id: string;
+  name: string;
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
+  active: boolean;
+  sortOrder: number;
+};
+
+// ----------------------------------------------------------- availability
+
+/** 0 = Sunday … 6 = Saturday (same as JavaScript's Date.getDay()). */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+type AvailabilityRuleBase = {
+  id: string;
+  locationId: string;
+  /** Local wall-clock times, "HH:MM", start < end, same day. */
+  startTime: string;
+  endTime: string;
+  active: boolean;
+};
+
+/**
+ * When Derrick is open for bookings.
+ * - weekly: repeats every week, e.g. Mondays 16:00–20:00 at Prolab.
+ * - date:   a one-off opening on a single calendar date.
+ */
+export type AvailabilityRule =
+  | (AvailabilityRuleBase & { kind: "weekly"; weekday: Weekday })
+  | (AvailabilityRuleBase & { kind: "date"; date: string });
+
+/** Time Derrick is unavailable (vacation, tournament). Overrides openings. */
+export type BlockedTime = {
+  id: string;
+  /** null = blocked at every location. */
+  locationId: string | null;
+  start: string; // ISO instant
+  end: string; // ISO instant
+  reason?: string;
+};
+
+export type BookingSettings = {
+  /** Earliest a session can be booked, in hours from now. */
+  minNoticeHours: number;
+  /** Gap kept free before and after every session (also covers travel between gyms). */
+  bufferMinutes: number;
+  /** Start times are offered on this grid, e.g. every 30 min from the opening start. */
+  slotIntervalMinutes: number;
+  /** How far ahead athletes can book, in days. */
+  maxAdvanceDays: number;
+};
+
+/** One bookable time offered to an athlete. */
+export type Slot = {
+  locationId: string;
+  start: string; // ISO instant
+  end: string; // ISO instant
+  /** Local date of the start, "YYYY-MM-DD" (for grouping by day). */
+  date: string;
+};
+
+// ------------------------------------------------------ people & bookings
+
+export type SkillLevel = "beginner" | "intermediate" | "advanced";
+
+/** The paying adult (parent/guardian, or the athlete if an adult). */
+export type Customer = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  createdAt: string;
+};
+
+export type Athlete = {
+  id: string;
+  customerId: string;
+  name: string;
+  age: number;
+  skillLevel: SkillLevel;
+  createdAt: string;
+};
+
+export type PurchaseStatus = "pending" | "paid" | "refunded";
+
+/** A package bought by a customer. */
+export type Purchase = {
+  id: string;
+  customerId: string;
+  packageId: string;
+  /** Athletes this package is for (Elite: up to 4). */
+  athleteIds: string[];
+  amountCents: number;
+  status: PurchaseStatus;
+  /** TODO: Stripe Checkout — set from the Stripe session once connected. */
+  stripeCheckoutSessionId?: string;
+  createdAt: string;
+};
+
+export type CreditStatus = "available" | "booked" | "used";
+
+/** One session's worth of a purchase. A 5-session package creates 5 credits. */
+export type SessionCredit = {
+  id: string;
+  purchaseId: string;
+  customerId: string;
+  packageId: string;
+  status: CreditStatus;
+  bookingId: string | null;
+};
+
+export type BookingStatus = "confirmed" | "cancelled" | "completed";
+
+export type Booking = {
+  id: string;
+  customerId: string;
+  purchaseId: string;
+  creditId: string;
+  packageId: string;
+  locationId: string;
+  athleteIds: string[];
+  start: string; // ISO instant
+  end: string; // ISO instant
+  status: BookingStatus;
+  notes?: string;
+  createdAt: string;
+};
