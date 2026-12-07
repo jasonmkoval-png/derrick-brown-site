@@ -17,13 +17,13 @@ export function Stepper({
     <nav aria-label="Booking progress">
       {/* Phones: compact text + bar */}
       <div className="sm:hidden">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-fg-subtle">
           Step {index + 1} of {STEPS.length}
-          <span className="text-chalk"> · {STEPS[index].label}</span>
+          <span className="text-fg"> · {STEPS[index].label}</span>
         </p>
         <div className="mt-3 h-1 bg-line" aria-hidden="true">
           <div
-            className="h-full bg-gold transition-[width] duration-500 ease-out-expo"
+            className="h-full bg-primary transition-[width] duration-500 ease-out"
             style={{ width: `${((index + 1) / STEPS.length) * 100}%` }}
           />
         </div>
@@ -38,14 +38,14 @@ export function Stepper({
           const content = (
             <>
               <span
-                className={`h-1 w-full transition-colors duration-500 ${done || isCurrent ? "bg-gold" : "bg-line"}`}
+                className={`h-1 w-full transition-colors duration-500 ${done || isCurrent ? "bg-primary" : "bg-line"}`}
                 aria-hidden="true"
               />
               <span className="mt-3 flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-[0.16em]">
-                <span className={isCurrent ? "text-gold" : done ? "text-chalk" : "text-fog"}>
+                <span className={isCurrent ? "text-primary" : done ? "text-fg" : "text-fg-subtle"}>
                   {String(i + 1).padStart(2, "0")}
                 </span>
-                <span className={isCurrent ? "text-chalk" : done ? "text-mist" : "text-fog"}>{s.label}</span>
+                <span className={isCurrent ? "text-fg" : done ? "text-fg-muted" : "text-fg-subtle"}>{s.label}</span>
                 {done && <span className="sr-only">(completed)</span>}
               </span>
             </>

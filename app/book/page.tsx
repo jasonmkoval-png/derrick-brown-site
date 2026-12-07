@@ -19,7 +19,7 @@ export default function BookPage() {
     <div className="container-site pb-32 pt-28 sm:pt-32 lg:pb-24">
       <p className="eyebrow">Book a session</p>
       <h1 className="display mt-4 text-5xl sm:text-6xl">
-        Book your <span className="text-gold">training</span>
+        Book your <span className="text-primary">training</span>
       </h1>
       <div className="mt-10">
         {/* Reads ?package= from the URL, so it renders in the browser. */}

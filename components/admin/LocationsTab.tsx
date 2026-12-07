@@ -25,7 +25,7 @@ export function LocationsTab() {
 
   if (!data.data)
     return (
-      <div role="status" className="flex items-center gap-3 text-mist">
+      <div role="status" className="flex items-center gap-3 text-fg-muted">
         <Spinner /> Loading…
       </div>
     );
@@ -89,23 +89,23 @@ function LocationRow({
   const saver = useSaver();
   return (
     <li
-      className={`flex flex-wrap items-start justify-between gap-4 border border-line bg-night p-5 ${l.active ? "" : "opacity-70"}`}
+      className={`flex flex-wrap items-start justify-between gap-4 border border-line bg-canvas-alt p-5 ${l.active ? "" : "opacity-70"}`}
     >
       <div>
         <p className="flex flex-wrap items-center gap-3 font-semibold">
           {l.name} <StatusPill active={l.active} />
         </p>
-        <p className="mt-1 text-sm text-mist">{fullAddress(l)}</p>
+        <p className="mt-1 text-sm text-fg-muted">{fullAddress(l)}</p>
         <a
           href={directionsUrl(l)}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-1 inline-block text-xs text-fog underline underline-offset-2 hover:text-gold"
+          className="mt-1 inline-block text-xs text-fg-subtle underline underline-offset-2 hover:text-primary"
         >
           Check on Google Maps<span className="sr-only"> (opens in a new tab)</span> ↗
         </a>
         {upcomingCount > 0 && (
-          <p className="mt-2 text-xs text-mist">
+          <p className="mt-2 text-xs text-fg-muted">
             {upcomingCount} upcoming {upcomingCount === 1 ? "session" : "sessions"} here
           </p>
         )}
@@ -163,8 +163,8 @@ function LocationForm({ location, onDone }: { location?: Location; onDone: () =>
 
   const prefix = location ? `loc-${location.id}` : "loc-new";
   return (
-    <form onSubmit={submit} noValidate className="border border-gold/40 bg-night p-5">
-      <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+    <form onSubmit={submit} noValidate className="border border-primary/40 bg-canvas-alt p-5">
+      <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
         {location ? "Edit location" : "New location"}
       </p>
       <div className="grid gap-5 md:grid-cols-2">

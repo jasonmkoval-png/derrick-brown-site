@@ -70,11 +70,11 @@ export function BookCreditFlow({
   };
 
   return (
-    <div ref={boxRef} className="scroll-mt-28 border border-gold/50 bg-night p-5 sm:p-8">
+    <div ref={boxRef} className="scroll-mt-28 border border-primary/50 bg-canvas-alt p-5 sm:p-8">
       <div className="mb-8 flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">Book a session</p>
-          <p className="mt-1 text-sm text-mist">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Book a session</p>
+          <p className="mt-1 text-sm text-fg-muted">
             {pkg.name} · {remaining} {remaining === 1 ? "session" : "sessions"} left · {pkg.sessionMinutes} min
           </p>
         </div>
@@ -90,7 +90,7 @@ export function BookCreditFlow({
       )}
 
       {!locations.data ? (
-        <div role="status" className="flex items-center gap-3 text-mist">
+        <div role="status" className="flex items-center gap-3 text-fg-muted">
           <Spinner /> Loading…
         </div>
       ) : step === "location" ? (
@@ -144,12 +144,12 @@ export function BookCreditFlow({
             </>
           }
         >
-          <div className="border border-line bg-slate p-5 sm:p-6">
+          <div className="border border-line bg-surface p-5 sm:p-6">
             <p className="display text-3xl">{formatLongDate(slot.start)}</p>
-            <p className="mt-1 text-mist">{formatTimeRange(slot.start, slot.end)}</p>
+            <p className="mt-1 text-fg-muted">{formatTimeRange(slot.start, slot.end)}</p>
             <p className="mt-4 font-semibold">{location.name}</p>
-            <p className="text-sm text-mist">{fullAddress(location)}</p>
-            <p className="mt-4 text-sm text-fog">
+            <p className="text-sm text-fg-muted">{fullAddress(location)}</p>
+            <p className="mt-4 text-sm text-fg-subtle">
               Uses 1 of your {remaining} remaining {remaining === 1 ? "session" : "sessions"}. No payment needed.
             </p>
           </div>

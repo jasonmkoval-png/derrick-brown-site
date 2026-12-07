@@ -26,7 +26,7 @@ export function AvailabilityTab() {
   );
   if (!data.data) {
     return (
-      <div role="status" className="flex items-center gap-3 text-mist">
+      <div role="status" className="flex items-center gap-3 text-fg-muted">
         <Spinner /> Loading…
       </div>
     );
@@ -66,13 +66,13 @@ function SlotPreview({ locations, version }: { locations: Location[]; version: n
       description="Open 60-minute start times on the booking page over the next 14 days, after time off, existing bookings, minimum notice and buffer."
     >
       {!counts.data ? (
-        <p className="text-sm text-fog">Counting…</p>
+        <p className="text-sm text-fg-subtle">Counting…</p>
       ) : (
         <ul className="grid gap-px border border-line bg-line sm:grid-cols-3">
           {counts.data.map(({ location, count }) => (
-            <li key={location.id} className="bg-night p-4">
+            <li key={location.id} className="bg-canvas-alt p-4">
               <p className="font-display text-4xl font-bold">{count}</p>
-              <p className="text-sm text-mist">{location.name}</p>
+              <p className="text-sm text-fg-muted">{location.name}</p>
             </li>
           ))}
         </ul>
@@ -110,14 +110,14 @@ function WeeklyPanel({ rules, locations }: { rules: Weekly[]; locations: Locatio
                 {!loc.active && <StatusPill active={false} />}
               </h3>
               {list.length === 0 ? (
-                <p className="mt-2 text-sm text-fog">No weekly hours.</p>
+                <p className="mt-2 text-sm text-fg-subtle">No weekly hours.</p>
               ) : (
                 <ul className="mt-2 divide-y divide-line border-y border-line">
                   {list.map((r) => {
                     const label = `${WEEKDAY_NAMES[r.weekday]} ${formatClock(r.startTime)} – ${formatClock(r.endTime)}`;
                     return (
                       <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                        <span className={r.active ? "" : "text-fog line-through"}>
+                        <span className={r.active ? "" : "text-fg-subtle line-through"}>
                           <span className="inline-block w-28 font-semibold">{WEEKDAY_NAMES[r.weekday]}</span>
                           {formatClock(r.startTime)} – {formatClock(r.endTime)}
                         </span>
@@ -208,8 +208,8 @@ function WeeklyForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="border border-line bg-night p-5">
-      <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+    <form onSubmit={submit} noValidate className="border border-line bg-canvas-alt p-5">
+      <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
         {editing ? "Edit hours" : "Add weekly hours"}
       </p>
       <div className="grid gap-5 md:grid-cols-[1.2fr_1fr_1fr]">
@@ -239,8 +239,8 @@ function WeeklyForm({
             return (
               <label
                 key={d}
-                className={`cursor-pointer border px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold ${
-                  on ? "border-gold bg-gold text-gold-ink" : "border-line-strong text-mist hover:border-gold"
+                className={`cursor-pointer border px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${
+                  on ? "border-primary bg-primary text-on-primary" : "border-line-strong text-fg-muted hover:border-primary"
                 }`}
               >
                 <input
@@ -305,7 +305,7 @@ function OneOffPanel({ rules, locations }: { rules: OneOff[]; locations: Locatio
       title="One-off openings"
       description="Extra times on a single date, on top of weekly hours (e.g. a holiday camp day)."
     >
-      <form onSubmit={submit} noValidate className="border border-line bg-night p-5">
+      <form onSubmit={submit} noValidate className="border border-line bg-canvas-alt p-5">
         <div className="grid gap-5 md:grid-cols-[1.2fr_1fr_1fr_1fr]">
           <Field id="oo-loc" label="Location">
             {(a) => (
@@ -350,7 +350,7 @@ function OneOffPanel({ rules, locations }: { rules: OneOff[]; locations: Locatio
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <span>
                     <span className="font-semibold">{formatDateString(r.date)}</span>
-                    <span className="text-mist">
+                    <span className="text-fg-muted">
                       {" "}
                       · {formatClock(r.startTime)} – {formatClock(r.endTime)} · {loc?.name}
                     </span>

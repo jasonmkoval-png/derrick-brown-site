@@ -25,16 +25,16 @@ function Block({ title, step, onEdit, children }: { title: string; step: StepId;
   return (
     <div className="border-b border-line py-5 first:pt-0">
       <div className="flex items-baseline justify-between gap-4">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">{title}</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-fg-subtle">{title}</h3>
         <button
           type="button"
           onClick={() => onEdit(step)}
-          className="text-xs font-semibold uppercase tracking-[0.14em] text-mist underline decoration-line-strong underline-offset-4 hover:text-gold"
+          className="text-xs font-semibold uppercase tracking-[0.14em] text-fg-muted underline decoration-line-strong underline-offset-4 hover:text-primary"
         >
           Edit<span className="sr-only"> {title.toLowerCase()}</span>
         </button>
       </div>
-      <div className="mt-2 text-chalk">{children}</div>
+      <div className="mt-2 text-fg">{children}</div>
     </div>
   );
 }
@@ -101,22 +101,22 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
         </div>
       )}
 
-      <div className="border border-line bg-slate p-5 sm:p-7">
+      <div className="border border-line bg-surface p-5 sm:p-7">
         <Block title="Package" step="package" onEdit={onEdit}>
           <p className="font-semibold">{pkg.name}</p>
-          <p className="text-sm text-mist">
+          <p className="text-sm text-fg-muted">
             {sessionsLabel(pkg)} · {pkg.sessionMinutes} min each
           </p>
         </Block>
         <Block title="Location" step="location" onEdit={onEdit}>
           <p className="font-semibold">{location.name}</p>
-          <p className="text-sm text-mist">{fullAddress(location)}</p>
+          <p className="text-sm text-fg-muted">{fullAddress(location)}</p>
         </Block>
         <Block title="First session" step="time" onEdit={onEdit}>
           <p className="font-semibold">{formatLongDate(slot.start)}</p>
-          <p className="text-sm text-mist">{formatTimeRange(slot.start, slot.end)}</p>
+          <p className="text-sm text-fg-muted">{formatTimeRange(slot.start, slot.end)}</p>
           {pkg.sessions > 1 && (
-            <p className="mt-2 text-sm text-fog">
+            <p className="mt-2 text-sm text-fg-subtle">
               The other {pkg.sessions - 1} sessions are saved to your account to book later.
             </p>
           )}
@@ -126,7 +126,7 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
             {details.athletes.map((a, i) => (
               <li key={i}>
                 <span className="font-semibold">{a.name}</span>
-                <span className="text-sm text-mist">
+                <span className="text-sm text-fg-muted">
                   {" "}
                   · Age {a.age} · {skillLabel(a.skillLevel)}
                 </span>
@@ -136,27 +136,27 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
         </Block>
         <Block title="Contact" step="details" onEdit={onEdit}>
           <p className="font-semibold">{details.parentName}</p>
-          <p className="text-sm text-mist">
+          <p className="text-sm text-fg-muted">
             {details.email} · {normalizePhone(details.phone) ?? details.phone}
           </p>
-          {details.notes.trim() && <p className="mt-2 whitespace-pre-line text-sm text-mist">“{details.notes.trim()}”</p>}
+          {details.notes.trim() && <p className="mt-2 whitespace-pre-line text-sm text-fg-muted">“{details.notes.trim()}”</p>}
         </Block>
 
         <div className="pt-5">
           <div className="flex items-baseline justify-between">
-            <span className="text-mist">{pkg.name}</span>
+            <span className="text-fg-muted">{pkg.name}</span>
             <span className="font-semibold">{formatPrice(pkg.priceCents)}</span>
           </div>
-          {per && <p className="mt-1 text-right text-xs text-fog">{per}</p>}
+          {per && <p className="mt-1 text-right text-xs text-fg-subtle">{per}</p>}
           <div className="mt-2 flex items-baseline justify-between text-sm">
-            <span className="text-mist">Fees</span>
-            <span className="text-mist">Fees calculated at checkout</span>
+            <span className="text-fg-muted">Fees</span>
+            <span className="text-fg-muted">Fees calculated at checkout</span>
           </div>
           <div className="mt-5 flex items-end justify-between border-t border-line-strong pt-5">
             <span className="text-sm font-semibold uppercase tracking-[0.14em]">Total</span>
             <span className="text-right">
               <span className="block font-display text-5xl font-bold leading-none">{formatPrice(pkg.priceCents)}</span>
-              <span className="mt-1 block text-xs text-fog">+ applicable fees</span>
+              <span className="mt-1 block text-xs text-fg-subtle">+ applicable fees</span>
             </span>
           </div>
         </div>
@@ -176,7 +176,7 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
           )}
         </Button>
       </div>
-      <p id="pay-note" className="mt-4 text-xs text-fog sm:text-right">
+      <p id="pay-note" className="mt-4 text-xs text-fg-subtle sm:text-right">
         {/* TODO: Stripe Checkout — replace this note once real payments are live. */}
         Test mode: no card is charged. Payments will be handled securely by Stripe.
       </p>

@@ -1,10 +1,10 @@
 import type { ComponentProps, ReactNode } from "react";
 
 const control =
-  "block w-full border bg-ink px-4 py-3 text-base text-chalk placeholder:text-fog/70 transition-colors duration-200 focus:outline-none focus-visible:outline-none focus:border-gold disabled:opacity-50";
+  "block w-full border bg-canvas px-4 py-3 text-base text-fg placeholder:text-fg-subtle/70 transition-colors duration-200 focus:outline-none focus-visible:outline-none focus:border-primary disabled:opacity-50";
 
 function controlClasses(invalid: boolean) {
-  return `${control} ${invalid ? "border-danger" : "border-line-strong hover:border-mist/50"}`;
+  return `${control} ${invalid ? "border-danger" : "border-line-strong hover:border-fg-muted/50"}`;
 }
 
 type FieldProps = {
@@ -27,9 +27,9 @@ export function Field({ id, label, error, hint, optional, className = "", childr
   const errorId = error ? `${id}-error` : undefined;
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-2 flex items-baseline justify-between gap-3 text-sm font-medium text-chalk">
+      <label htmlFor={id} className="mb-2 flex items-baseline justify-between gap-3 text-sm font-medium text-fg">
         <span>{label}</span>
-        {optional && <span className="text-xs font-normal text-fog">Optional</span>}
+        {optional && <span className="text-xs font-normal text-fg-subtle">Optional</span>}
       </label>
       {children({
         id,
@@ -37,7 +37,7 @@ export function Field({ id, label, error, hint, optional, className = "", childr
         "aria-describedby": [hintId, errorId].filter(Boolean).join(" ") || undefined,
       })}
       {hint && !error && (
-        <p id={hintId} className="mt-2 text-xs text-fog">
+        <p id={hintId} className="mt-2 text-xs text-fg-subtle">
           {hint}
         </p>
       )}
@@ -70,7 +70,7 @@ export function Select({ invalid = false, className = "", children, ...props }: 
       <svg
         aria-hidden="true"
         viewBox="0 0 16 16"
-        className="pointer-events-none absolute right-4 top-1/2 h-3 w-3 -translate-y-1/2 text-mist"
+        className="pointer-events-none absolute right-4 top-1/2 h-3 w-3 -translate-y-1/2 text-fg-muted"
         fill="none"
         stroke="currentColor"
         strokeWidth="2"
@@ -95,13 +95,13 @@ export function Alert({
 }) {
   const styles = {
     error: "border-danger/50 bg-danger/10",
-    info: "border-line-strong bg-slate",
+    info: "border-line-strong bg-surface",
     success: "border-success/50 bg-success/10",
   }[tone];
   return (
     <div id={id} role={tone === "error" ? "alert" : "status"} tabIndex={-1} className={`border p-4 sm:p-5 ${styles} focus:outline-none`}>
-      {title && <p className="font-semibold text-chalk">{title}</p>}
-      {children && <div className={`text-sm leading-relaxed text-mist ${title ? "mt-1" : ""}`}>{children}</div>}
+      {title && <p className="font-semibold text-fg">{title}</p>}
+      {children && <div className={`text-sm leading-relaxed text-fg-muted ${title ? "mt-1" : ""}`}>{children}</div>}
     </div>
   );
 }

@@ -70,7 +70,7 @@ export const DetailsStep = forwardRef<HTMLHeadingElement, Props>(function Detail
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 {errorKeys.map((k) => (
                   <li key={k}>
-                    <a href={`#${fieldId(k)}`} className="underline underline-offset-2 hover:text-chalk">
+                    <a href={`#${fieldId(k)}`} className="underline underline-offset-2 hover:text-fg">
                       {errors[k]}
                     </a>
                   </li>
@@ -82,7 +82,7 @@ export const DetailsStep = forwardRef<HTMLHeadingElement, Props>(function Detail
 
         {/* Contact */}
         <fieldset className="space-y-5">
-          <legend className="text-xs font-semibold uppercase tracking-[0.22em] text-gold">Parent / guardian</legend>
+          <legend className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">Parent / guardian</legend>
           <Field id={fieldId("parentName")} label="Full name" error={show("parentName")}>
             {(a) => (
               <TextInput
@@ -130,7 +130,7 @@ export const DetailsStep = forwardRef<HTMLHeadingElement, Props>(function Detail
 
         {/* Athletes */}
         <fieldset className="space-y-5">
-          <legend className="text-xs font-semibold uppercase tracking-[0.22em] text-gold">
+          <legend className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">
             {multi ? "Athletes" : "Athlete"}
           </legend>
 
@@ -156,7 +156,7 @@ export const DetailsStep = forwardRef<HTMLHeadingElement, Props>(function Detail
           {value.athletes.map((athlete, i) => {
             const k = (f: string) => `athletes.${i}.${f}`;
             return (
-              <div key={i} className={multi ? "border border-line bg-slate p-5 sm:p-6" : ""}>
+              <div key={i} className={multi ? "border border-line bg-surface p-5 sm:p-6" : ""}>
                 {multi && <p className="mb-4 font-display text-lg font-bold uppercase tracking-wide">Athlete {i + 1}</p>}
                 <div className="grid gap-5 sm:grid-cols-[1fr_7rem]">
                   <Field id={fieldId(k("name"))} label="Athlete name" error={show(k("name"))}>

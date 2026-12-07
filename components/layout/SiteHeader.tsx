@@ -103,23 +103,21 @@ export function SiteHeader() {
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,backdrop-filter] duration-500 ${
-        solid
-          ? "border-b border-line bg-ink/90 backdrop-blur-md"
-          : "border-b border-transparent bg-transparent"
+      className={`fixed inset-x-0 top-0 z-50 border-b bg-canvas transition-colors duration-200 ease-out ${
+        solid ? "border-line" : "border-transparent"
       }`}
     >
-      <div className="container-site flex h-[4.5rem] items-center justify-between gap-4">
+      <div className="container-site flex h-16 items-center justify-between gap-4">
         <Logo onClick={close} />
 
         {/* Desktop nav */}
         <nav aria-label="Main" className="hidden lg:block">
-          <ul className="flex items-center gap-9">
+          <ul className="flex items-center gap-8">
             {NAV_ITEMS.map((item) => (
               <li key={item.label}>
                 <NavLink
                   item={item}
-                  className="relative py-2 text-[0.8rem] font-medium uppercase tracking-[0.16em] text-mist transition-colors duration-300 hover:text-chalk after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-gold after:transition-transform after:duration-300 hover:after:scale-x-100"
+                  className="py-2 text-sm text-fg-muted transition-colors duration-150 hover:text-fg"
                 />
               </li>
             ))}
@@ -128,16 +126,16 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-2">
           {/* Book button is always visible, on every screen size. */}
-          <ButtonLink href={BOOK_HREF} size="sm" className="sm:h-11 sm:px-5" onClick={close}>
+          <ButtonLink href={BOOK_HREF} size="sm" onClick={close}>
             <span>
-              Book<span className="hidden sm:inline"> a Session</span>
+              Book<span className="hidden sm:inline"> a session</span>
             </span>
           </ButtonLink>
 
           <button
             ref={toggleRef}
             type="button"
-            className="relative grid h-10 w-10 place-items-center text-chalk lg:hidden"
+            className="relative grid h-10 w-10 place-items-center text-fg lg:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -145,7 +143,7 @@ export function SiteHeader() {
           >
             <span aria-hidden="true" className="relative block h-3.5 w-6">
               <span
-                className={`absolute left-0 block h-[1.5px] w-6 bg-current transition-transform duration-300 ease-out-expo ${
+                className={`absolute left-0 block h-[1.5px] w-6 bg-current transition-transform duration-300 ease-out ${
                   open ? "top-1.5 rotate-45" : "top-0"
                 }`}
               />
@@ -155,7 +153,7 @@ export function SiteHeader() {
                 }`}
               />
               <span
-                className={`absolute left-0 block h-[1.5px] w-6 bg-current transition-transform duration-300 ease-out-expo ${
+                className={`absolute left-0 block h-[1.5px] w-6 bg-current transition-transform duration-300 ease-out ${
                   open ? "top-1.5 -rotate-45" : "top-3"
                 }`}
               />
@@ -169,7 +167,7 @@ export function SiteHeader() {
         id="mobile-menu"
         ref={panelRef}
         hidden={!open}
-        className="h-[calc(100dvh-4.5rem)] overflow-y-auto border-t border-line bg-ink lg:hidden"
+        className="h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line bg-canvas lg:hidden"
       >
         <nav aria-label="Mobile" className="container-site flex h-full flex-col py-8">
           <ul className="flex flex-col">
@@ -178,13 +176,13 @@ export function SiteHeader() {
                 <NavLink
                   item={item}
                   onClick={close}
-                  className="display flex items-center justify-between py-5 text-4xl transition-colors hover:text-gold"
+                  className="display flex items-center justify-between py-5 text-4xl transition-colors duration-150 hover:text-fg-muted"
                 />
               </li>
             ))}
           </ul>
           <ButtonLink href={BOOK_HREF} size="lg" arrow className="mt-10 w-full" onClick={close}>
-            Book a Session
+            Book a session
           </ButtonLink>
         </nav>
       </div>

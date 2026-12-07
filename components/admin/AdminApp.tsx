@@ -60,7 +60,7 @@ export function AdminApp() {
 
   if (!isClient) {
     return (
-      <div role="status" className="flex items-center gap-3 text-mist">
+      <div role="status" className="flex items-center gap-3 text-fg-muted">
         <Spinner /> Loading…
       </div>
     );
@@ -71,9 +71,9 @@ export function AdminApp() {
 
 function DevGate() {
   return (
-    <div className="max-w-lg border border-line bg-slate p-8">
+    <div className="max-w-lg border border-line bg-surface p-8">
       <h2 className="font-display text-3xl font-bold uppercase tracking-wide">Admin sign-in</h2>
-      <p className="mt-3 text-mist">
+      <p className="mt-3 text-fg-muted">
         Real sign-in isn&rsquo;t connected yet. In this development preview, anyone can open the dashboard.
       </p>
       <Button className="mt-8" arrow onClick={() => setSession(true)}>
@@ -128,7 +128,7 @@ function Dashboard() {
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setTab(t.id)}
                 className={`whitespace-nowrap border-b-2 px-4 py-3 text-xs font-semibold uppercase tracking-[0.16em] transition-colors ${
-                  selected ? "border-gold text-chalk" : "border-transparent text-fog hover:text-mist"
+                  selected ? "border-primary text-fg" : "border-transparent text-fg-subtle hover:text-fg-muted"
                 }`}
               >
                 {t.label}
@@ -139,7 +139,7 @@ function Dashboard() {
         <button
           type="button"
           onClick={() => setSession(false)}
-          className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-fog underline underline-offset-4 hover:text-mist"
+          className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-fg-subtle underline underline-offset-4 hover:text-fg-muted"
         >
           Leave admin
         </button>

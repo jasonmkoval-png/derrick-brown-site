@@ -4,7 +4,7 @@
 
 export const SITE = {
   name: "Coach Derrick",
-  tagline: "Do Your Best, Forget the Rest.",
+  tagline: "Do your best, forget the rest",
   region: "Boise & Meridian, Idaho",
   description:
     "In-person basketball skills training in Boise and Meridian, Idaho. Footwork, shooting, ball handling and basketball IQ — built from the ground up.",

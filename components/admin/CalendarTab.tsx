@@ -118,7 +118,7 @@ export function CalendarTab() {
             type="button"
             onClick={() => step(-1)}
             aria-label={`Previous ${view}`}
-            className="grid h-10 w-10 place-items-center border border-line text-mist hover:border-gold hover:text-gold"
+            className="grid h-10 w-10 place-items-center border border-line text-fg-muted hover:border-primary hover:text-primary"
           >
             ←
           </button>
@@ -126,7 +126,7 @@ export function CalendarTab() {
             type="button"
             onClick={() => step(1)}
             aria-label={`Next ${view}`}
-            className="grid h-10 w-10 place-items-center border border-line text-mist hover:border-gold hover:text-gold"
+            className="grid h-10 w-10 place-items-center border border-line text-fg-muted hover:border-primary hover:text-primary"
           >
             →
           </button>
@@ -145,7 +145,7 @@ export function CalendarTab() {
           </h2>
         </div>
         <div className="flex items-center gap-4">
-          <p className="text-sm text-mist">
+          <p className="text-sm text-fg-muted">
             {bookings.loading ? "…" : inRangeCount} {inRangeCount === 1 ? "session" : "sessions"}
           </p>
           <div role="group" aria-label="Calendar view" className="flex border border-line">
@@ -158,7 +158,7 @@ export function CalendarTab() {
                   setView(v);
                   setSelectedDay(null);
                 }}
-                className={`px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${view === v ? "bg-gold text-gold-ink" : "text-mist hover:text-chalk"}`}
+                className={`px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${view === v ? "bg-primary text-on-primary" : "text-fg-muted hover:text-fg"}`}
               >
                 {v}
               </button>
@@ -173,7 +173,7 @@ export function CalendarTab() {
         </div>
       )}
       {!bookings.data || !meta.data ? (
-        <div role="status" className="mt-8 flex items-center gap-3 text-mist">
+        <div role="status" className="mt-8 flex items-center gap-3 text-fg-muted">
           <Spinner /> Loading calendar…
         </div>
       ) : view === "week" ? (
@@ -188,7 +188,7 @@ export function CalendarTab() {
             {DOW.map((d) => (
               <div
                 key={d}
-                className="bg-night py-2 text-center text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-fog"
+                className="bg-canvas-alt py-2 text-center text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-fg-subtle"
               >
                 {d}
               </div>
@@ -208,22 +208,22 @@ export function CalendarTab() {
                   onClick={() => setSelectedDay(selected ? null : d)}
                   className={`flex min-h-20 flex-col items-start gap-1 p-2 text-left transition-colors sm:min-h-24 sm:p-3 ${
                     selected
-                      ? "bg-steel outline outline-1 -outline-offset-1 outline-gold"
+                      ? "bg-surface-raised outline outline-1 -outline-offset-1 outline-primary"
                       : inMonth
-                        ? "bg-slate hover:bg-steel"
-                        : "bg-night text-fog hover:bg-slate"
+                        ? "bg-surface hover:bg-surface-raised"
+                        : "bg-canvas-alt text-fg-subtle hover:bg-surface"
                   }`}
                 >
                   {/* Visible: day number. Screen readers: full date, count, open status. */}
                   <span className="sr-only">{formatDateString(d, "long")}: </span>
                   <span
                     aria-hidden="true"
-                    className={`text-sm font-semibold ${d === today ? "grid h-6 w-6 place-items-center bg-gold text-gold-ink" : ""}`}
+                    className={`text-sm font-semibold ${d === today ? "grid h-6 w-6 place-items-center bg-primary text-on-primary" : ""}`}
                   >
                     {Number(d.slice(8))}
                   </span>
                   {list.length > 0 ? (
-                    <span className="mt-auto bg-gold/20 px-1.5 py-0.5 text-[0.65rem] font-semibold text-gold">
+                    <span className="mt-auto bg-primary/20 px-1.5 py-0.5 text-[0.65rem] font-semibold text-primary">
                       {list.length}
                       <span className="sr-only sm:not-sr-only"> {list.length === 1 ? "session" : "sessions"}</span>
                     </span>
@@ -236,7 +236,7 @@ export function CalendarTab() {
               );
             })}
           </div>
-          <p className="mt-3 flex items-center gap-2 text-xs text-fog">
+          <p className="mt-3 flex items-center gap-2 text-xs text-fg-subtle">
             <span aria-hidden="true" className="h-1 w-4 bg-line-strong" /> Open for booking, no sessions yet. Select a
             day to see details.
           </p>
@@ -290,15 +290,15 @@ function DayColumn({
   const past = date < today;
 
   return (
-    <div className={`flex flex-col bg-slate p-4 lg:min-h-40 ${past ? "opacity-70" : ""}`}>
+    <div className={`flex flex-col bg-surface p-4 lg:min-h-40 ${past ? "opacity-70" : ""}`}>
       <h3 className="flex items-baseline gap-2">
         <span
-          className={`text-[0.65rem] font-semibold uppercase tracking-[0.16em] ${isToday ? "text-gold" : "text-fog"}`}
+          className={`text-[0.65rem] font-semibold uppercase tracking-[0.16em] ${isToday ? "text-primary" : "text-fg-subtle"}`}
         >
           {expanded ? formatDateString(date, "long") : formatDateString(date).split(",")[0]}
         </span>
         {!expanded && (
-          <span className={`font-display text-2xl font-bold ${isToday ? "text-gold" : ""}`}>
+          <span className={`font-display text-2xl font-bold ${isToday ? "text-primary" : ""}`}>
             {Number(date.slice(8))}
           </span>
         )}
@@ -306,7 +306,7 @@ function DayColumn({
       </h3>
 
       {(openings.length > 0 || blocks.length > 0) && (
-        <ul className="mt-3 space-y-1 text-[0.7rem] leading-snug text-fog">
+        <ul className="mt-3 space-y-1 text-[0.7rem] leading-snug text-fg-subtle">
           {openings.map((o, i) => (
             <li key={i}>
               Open {formatClock(minutesToTime(o.start))}–{formatClock(minutesToTime(o.end))} ·{" "}
@@ -329,7 +329,7 @@ function DayColumn({
           </li>
         ))}
       </ul>
-      {bookings.length === 0 && <p className="mt-3 text-xs text-fog">No sessions</p>}
+      {bookings.length === 0 && <p className="mt-3 text-xs text-fg-subtle">No sessions</p>}
     </div>
   );
 }
@@ -342,19 +342,19 @@ function BookingCard({ detail }: { detail: BookingDetail }) {
   const names = athletes.map((a) => a.name).join(", ") || "Athlete";
 
   return (
-    <details className="group border-l-2 border-gold bg-steel">
+    <details className="group border-l-2 border-primary bg-surface-raised">
       <summary className="cursor-pointer list-none p-2.5 marker:hidden [&::-webkit-details-marker]:hidden">
-        <span className="block text-xs font-semibold text-gold">
+        <span className="block text-xs font-semibold text-primary">
           {formatTime(booking.start)}–{formatTime(booking.end)}
         </span>
         <span className="block truncate text-sm font-semibold">{names}</span>
-        <span className="block truncate text-[0.7rem] text-mist">
+        <span className="block truncate text-[0.7rem] text-fg-muted">
           {pkg?.name.replace(" Package", "")} · {location?.name.split(" ")[0]}
         </span>
       </summary>
-      <div className="space-y-3 border-t border-line p-3 text-xs text-mist">
+      <div className="space-y-3 border-t border-line p-3 text-xs text-fg-muted">
         <div>
-          <p className="font-semibold text-chalk">{location?.name}</p>
+          <p className="font-semibold text-fg">{location?.name}</p>
           <p>
             {pkg?.name} · {pkg?.sessionMinutes} min
           </p>
@@ -362,23 +362,23 @@ function BookingCard({ detail }: { detail: BookingDetail }) {
         <ul className="space-y-0.5">
           {athletes.map((a) => (
             <li key={a.id}>
-              <span className="text-chalk">{a.name}</span> · {a.age} · {skill(a.skillLevel)}
+              <span className="text-fg">{a.name}</span> · {a.age} · {skill(a.skillLevel)}
             </li>
           ))}
         </ul>
         {customer && (
           <div>
-            <p className="text-chalk">{customer.name}</p>
+            <p className="text-fg">{customer.name}</p>
             <p>
               <a
-                className="underline underline-offset-2 hover:text-gold"
+                className="underline underline-offset-2 hover:text-primary"
                 href={`tel:${customer.phone.replace(/[^\d+]/g, "")}`}
               >
                 {customer.phone}
               </a>
             </p>
             <p className="break-all">
-              <a className="underline underline-offset-2 hover:text-gold" href={`mailto:${customer.email}`}>
+              <a className="underline underline-offset-2 hover:text-primary" href={`mailto:${customer.email}`}>
                 {customer.email}
               </a>
             </p>

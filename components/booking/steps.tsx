@@ -60,18 +60,18 @@ export const PackageStep = forwardRef<
                       <span className="font-display text-2xl font-bold uppercase leading-none tracking-wide">{p.name}</span>
                       {p.badge && <Badge>{p.badge}</Badge>}
                     </span>
-                    <span className="mt-2 block text-sm text-mist">
+                    <span className="mt-2 block text-sm text-fg-muted">
                       {athletesLabel(p)} · {sessionsLabel(p)} · {p.sessionMinutes} min each
                     </span>
                   </span>
                   <span className="text-right">
                     <span className="block font-display text-3xl font-bold leading-none">{formatPrice(p.priceCents)}</span>
-                    <span className="mt-1 block text-xs text-fog">
+                    <span className="mt-1 block text-xs text-fg-subtle">
                       {per ? `${per} · ` : ""}+ applicable fees
                     </span>
                   </span>
                 </span>
-                <span className="mt-3 block text-sm leading-relaxed text-fog">{p.description}</span>
+                <span className="mt-3 block text-sm leading-relaxed text-fg-subtle">{p.description}</span>
               </ChoiceCard>
             );
           })}
@@ -141,17 +141,17 @@ export const LocationStep = forwardRef<
                   setError(false);
                 }}
               >
-                <span className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-gold">{l.city}</span>
+                <span className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-primary">{l.city}</span>
                 <span className="mt-1 block font-display text-2xl font-bold uppercase leading-tight tracking-wide">
                   {l.name}
                 </span>
-                <span className="mt-1 block text-sm text-mist">{fullAddress(l)}</span>
+                <span className="mt-1 block text-sm text-fg-muted">{fullAddress(l)}</span>
                 <a
                   href={directionsUrl(l)}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="relative mt-3 inline-block text-xs font-semibold uppercase tracking-[0.14em] text-mist underline decoration-line-strong underline-offset-4 hover:text-gold"
+                  className="relative mt-3 inline-block text-xs font-semibold uppercase tracking-[0.14em] text-fg-muted underline decoration-line-strong underline-offset-4 hover:text-primary"
                 >
                   Map<span className="sr-only"> for {l.name} (opens in a new tab)</span> ↗
                 </a>

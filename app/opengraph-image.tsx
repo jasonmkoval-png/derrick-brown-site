@@ -29,8 +29,8 @@ export default async function OpengraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "72px 80px",
-          background: "radial-gradient(ellipse at 75% 15%, #1b2534 0%, #07090c 65%)",
-          color: "#f4f2ed",
+          background: "#0a0a0a",
+          color: "#fafafa",
           fontFamily: "Barlow Condensed",
         }}
       >
@@ -42,15 +42,15 @@ export default async function OpengraphImage() {
               justifyContent: "center",
               width: 64,
               height: 64,
-              border: "2px solid #e3bc74",
-              color: "#e3bc74",
+              border: "2px solid #fafafa",
+              color: "#fafafa",
               fontSize: 34,
             }}
           >
             CD
           </div>
           <div style={{ display: "flex", fontSize: 40, letterSpacing: 2, textTransform: "uppercase" }}>
-            Coach&nbsp;<span style={{ color: "#e3bc74" }}>Derrick</span>
+            Coach&nbsp;<span style={{ color: "#fafafa" }}>Derrick</span>
           </div>
         </div>
 
@@ -58,7 +58,7 @@ export default async function OpengraphImage() {
           <div style={{ display: "flex", fontSize: 124, lineHeight: 0.95, textTransform: "uppercase" }}>
             Build your game
           </div>
-          <div style={{ display: "flex", fontSize: 124, lineHeight: 0.95, textTransform: "uppercase", color: "#e3bc74" }}>
+          <div style={{ display: "flex", fontSize: 124, lineHeight: 0.95, textTransform: "uppercase", color: "#fafafa" }}>
             from the ground up
           </div>
         </div>
@@ -70,13 +70,13 @@ export default async function OpengraphImage() {
             fontSize: 30,
             letterSpacing: 4,
             textTransform: "uppercase",
-            color: "#aab3bf",
+            color: "#b4b4b4",
             borderTop: "1px solid rgba(255,255,255,0.16)",
             paddingTop: 28,
           }}
         >
           <span>Skills training · Boise &amp; Meridian, Idaho</span>
-          <span style={{ color: "#e3bc74" }}>Feet · Hands · Mind</span>
+          <span style={{ color: "#fafafa" }}>Feet · Hands · Mind</span>
         </div>
       </div>
     ),

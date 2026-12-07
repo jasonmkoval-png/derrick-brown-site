@@ -30,7 +30,7 @@ export function AccountApp() {
 
 function Loading({ label = "Loading your account…" }: { label?: string }) {
   return (
-    <div role="status" className="flex items-center gap-3 border border-line bg-slate p-8 text-mist">
+    <div role="status" className="flex items-center gap-3 border border-line bg-surface p-8 text-fg-muted">
       <Spinner /> {label}
     </div>
   );
@@ -51,9 +51,9 @@ function SignIn() {
   };
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_1fr]">
-      <form onSubmit={submit} noValidate className="border border-line bg-slate p-6 sm:p-8">
+      <form onSubmit={submit} noValidate className="border border-line bg-surface p-6 sm:p-8">
         <h2 className="font-display text-3xl font-bold uppercase tracking-wide">Sign in</h2>
-        <p className="mt-2 text-mist">See your remaining sessions and upcoming bookings.</p>
+        <p className="mt-2 text-fg-muted">See your remaining sessions and upcoming bookings.</p>
         <Field id="acct-email" label="Email used at booking" error={error} className="mt-6">
           {(a) => (
             <TextInput
@@ -74,14 +74,14 @@ function SignIn() {
           Continue
         </Button>
         {/* TODO: Supabase — send a one-time sign-in link/code instead. */}
-        <p className="mt-5 text-xs text-fog">
+        <p className="mt-5 text-xs text-fg-subtle">
           Test mode: there&rsquo;s no password or emailed link yet, and accounts are saved only in this browser.
         </p>
       </form>
       <div className="flex flex-col justify-center">
         <p className="eyebrow">New here?</p>
         <p className="display mt-4 text-4xl">Your account is created when you book.</p>
-        <p className="mt-4 max-w-md text-mist">
+        <p className="mt-4 max-w-md text-fg-muted">
           Buy a package and book your first session. The rest are saved here to schedule anytime.
         </p>
         <ButtonLink href="/book" arrow className="mt-8 self-start">
@@ -139,36 +139,36 @@ function Account({ email }: { email: string }) {
       {/* Greeting + stats */}
       <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-mist">Signed in as {customer.email}</p>
+          <p className="text-fg-muted">Signed in as {customer.email}</p>
           <p className="display mt-2 text-4xl sm:text-5xl">Welcome back, {customer.name.split(" ")[0]}</p>
         </div>
         <button
           type="button"
           onClick={() => setAccountEmail(null)}
-          className="self-start text-xs font-semibold uppercase tracking-[0.14em] text-fog underline underline-offset-4 hover:text-mist md:self-auto"
+          className="self-start text-xs font-semibold uppercase tracking-[0.14em] text-fg-subtle underline underline-offset-4 hover:text-fg-muted md:self-auto"
         >
           Sign out
         </button>
       </div>
 
       <dl className="grid grid-cols-2 gap-px border border-line bg-line md:grid-cols-3">
-        <div className="bg-slate p-5 sm:p-6">
-          <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">Sessions left</dt>
-          <dd className="mt-2 font-display text-5xl font-bold text-gold">{creditsRemaining}</dd>
+        <div className="bg-surface p-5 sm:p-6">
+          <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fg-subtle">Sessions left</dt>
+          <dd className="mt-2 font-display text-5xl font-bold text-primary">{creditsRemaining}</dd>
         </div>
-        <div className="bg-slate p-5 sm:p-6">
-          <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">Upcoming</dt>
+        <div className="bg-surface p-5 sm:p-6">
+          <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fg-subtle">Upcoming</dt>
           <dd className="mt-2 font-display text-5xl font-bold">{upcoming.length}</dd>
         </div>
-        <div className="col-span-2 bg-slate p-5 sm:p-6 md:col-span-1">
-          <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">
+        <div className="col-span-2 bg-surface p-5 sm:p-6 md:col-span-1">
+          <dt className="text-xs font-semibold uppercase tracking-[0.2em] text-fg-subtle">
             {athletes.length > 1 ? "Athletes" : "Athlete"}
           </dt>
           <dd className="mt-2 text-sm">
             {athletes.map((a) => (
               <span key={a.id} className="block">
                 <span className="font-semibold">{a.name}</span>
-                <span className="text-mist">
+                <span className="text-fg-muted">
                   {" "}
                   · {a.age} · {SKILL_LEVELS.find((s) => s.value === a.skillLevel)?.label.split(" — ")[0]}
                 </span>
@@ -190,9 +190,9 @@ function Account({ email }: { email: string }) {
           Your packages
         </h2>
         {withCredits.length === 0 && (
-          <p className="mt-3 text-mist">
+          <p className="mt-3 text-fg-muted">
             You&rsquo;ve used all your sessions.{" "}
-            <Link href="/#packages" className="text-gold underline underline-offset-4">
+            <Link href="/#packages" className="text-primary underline underline-offset-4">
               Choose a new package
             </Link>{" "}
             to keep training.
@@ -236,7 +236,7 @@ function Account({ email }: { email: string }) {
           Upcoming sessions
         </h2>
         {upcoming.length === 0 ? (
-          <p className="mt-4 border border-dashed border-line-strong p-5 text-mist">
+          <p className="mt-4 border border-dashed border-line-strong p-5 text-fg-muted">
             No sessions booked.
             {withCredits.length > 0 && " Use “Book a session” on a package above to schedule one."}
           </p>
@@ -261,13 +261,13 @@ function Account({ email }: { email: string }) {
             <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
               <h2
                 id="past-h"
-                className="inline font-display text-2xl font-bold uppercase tracking-wide text-mist group-open:text-chalk"
+                className="inline font-display text-2xl font-bold uppercase tracking-wide text-fg-muted group-open:text-fg"
               >
                 Past sessions ({past.length})
               </h2>
               <span
                 aria-hidden="true"
-                className="ml-2 inline-block text-gold transition-transform group-open:rotate-90"
+                className="ml-2 inline-block text-primary transition-transform group-open:rotate-90"
               >
                 ›
               </span>
@@ -276,7 +276,7 @@ function Account({ email }: { email: string }) {
               {past.map((d) => (
                 <li key={d.booking.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
                   <span className="font-semibold">{formatShortDate(d.booking.start)}</span>
-                  <span className="text-mist">
+                  <span className="text-fg-muted">
                     {formatTimeRange(d.booking.start, d.booking.end)} · {d.location?.name}
                   </span>
                 </li>
@@ -302,18 +302,18 @@ function PurchaseCard({
   const used = creditsTotal - creditsRemaining;
   return (
     <div
-      className={`border p-5 sm:p-6 ${creditsRemaining > 0 ? "border-line bg-slate" : "border-line bg-night opacity-75"}`}
+      className={`border p-5 sm:p-6 ${creditsRemaining > 0 ? "border-line bg-surface" : "border-line bg-canvas-alt opacity-75"}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="font-display text-2xl font-bold uppercase tracking-wide">{pkg?.name ?? "Package"}</p>
-          <p className="text-sm text-mist">
+          <p className="text-sm text-fg-muted">
             Purchased {formatShortDate(purchase.createdAt)} · {pkg?.sessionMinutes} min sessions
           </p>
         </div>
         <p className="text-right">
           <span className="font-display text-4xl font-bold">{creditsRemaining}</span>
-          <span className="text-mist"> of {creditsTotal} left</span>
+          <span className="text-fg-muted"> of {creditsTotal} left</span>
         </p>
       </div>
       <div
@@ -322,7 +322,7 @@ function PurchaseCard({
         aria-label={`${used} of ${creditsTotal} sessions used or booked, ${creditsRemaining} left`}
       >
         {Array.from({ length: creditsTotal }, (_, i) => (
-          <span key={i} className={`h-1.5 flex-1 ${i < used ? "bg-gold" : "bg-line-strong"}`} />
+          <span key={i} className={`h-1.5 flex-1 ${i < used ? "bg-primary" : "bg-line-strong"}`} />
         ))}
       </div>
       {creditsRemaining > 0 && (
@@ -362,18 +362,18 @@ function UpcomingRow({
   };
 
   return (
-    <li className="border border-line bg-slate p-5 sm:p-6">
+    <li className="border border-line bg-surface p-5 sm:p-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
           <p className="display text-2xl sm:text-3xl">{formatLongDate(booking.start)}</p>
-          <p className="text-mist">{formatTimeRange(booking.start, booking.end)}</p>
+          <p className="text-fg-muted">{formatTimeRange(booking.start, booking.end)}</p>
           {location && (
             <p className="mt-3 text-sm">
               <span className="font-semibold">{location.name}</span>
-              <span className="text-mist"> · {fullAddress(location)}</span>
+              <span className="text-fg-muted"> · {fullAddress(location)}</span>
             </p>
           )}
-          <p className="mt-1 text-sm text-mist">
+          <p className="mt-1 text-sm text-fg-muted">
             {pkg?.name} · {athletes.map((a) => a.name).join(", ")}
           </p>
         </div>
@@ -389,7 +389,7 @@ function UpcomingRow({
                 location: location ? `${location.name}, ${fullAddress(location)}` : undefined,
               })
             }
-            className="text-xs font-semibold uppercase tracking-[0.14em] text-mist underline decoration-line-strong underline-offset-4 hover:text-gold"
+            className="text-xs font-semibold uppercase tracking-[0.14em] text-fg-muted underline decoration-line-strong underline-offset-4 hover:text-primary"
           >
             Add to calendar<span className="sr-only"> for {label}</span>
           </button>
@@ -398,7 +398,7 @@ function UpcomingRow({
               href={directionsUrl(location)}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-mist underline decoration-line-strong underline-offset-4 hover:text-gold"
+              className="text-xs font-semibold uppercase tracking-[0.14em] text-fg-muted underline decoration-line-strong underline-offset-4 hover:text-primary"
             >
               Directions<span className="sr-only"> to {location.name} (opens in a new tab)</span> ↗
             </a>
@@ -418,7 +418,7 @@ function UpcomingRow({
           {error}
         </p>
       )}
-      <p className="mt-4 text-xs text-fog">Cancel up to {noticeHours} hours before the session starts.</p>
+      <p className="mt-4 text-xs text-fg-subtle">Cancel up to {noticeHours} hours before the session starts.</p>
     </li>
   );
 }

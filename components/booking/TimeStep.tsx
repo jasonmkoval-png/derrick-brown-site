@@ -88,10 +88,10 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
   const intro = (
     <>
       <p>
-        {pkg.sessionMinutes}-minute sessions at <span className="text-chalk">{location.name}</span>.
+        {pkg.sessionMinutes}-minute sessions at <span className="text-fg">{location.name}</span>.
         {pkg.sessions > 1 && " Pick your first session; you can book the rest later from your account."}
       </p>
-      <p className="mt-1 text-sm text-fog">All times are Mountain Time (Boise).</p>
+      <p className="mt-1 text-sm text-fg-subtle">All times are Mountain Time (Boise).</p>
     </>
   );
 
@@ -106,7 +106,7 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
   if (!slots) {
     return (
       <StepShell ref={ref} title="Pick a date & time" intro={intro} actions={actions}>
-        <div role="status" className="flex items-center gap-3 border border-line bg-slate p-8 text-mist">
+        <div role="status" className="flex items-center gap-3 border border-line bg-surface p-8 text-fg-muted">
           <Spinner /> Loading open times…
         </div>
       </StepShell>
@@ -136,14 +136,14 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
 
       <div className="grid gap-8 md:grid-cols-[1fr_15rem]">
         {/* Calendar */}
-        <div className="border border-line bg-slate p-4 sm:p-6">
+        <div className="border border-line bg-surface p-4 sm:p-6">
           <div className="flex items-center justify-between">
             <button
               type="button"
               onClick={() => setMonthOverride(shiftMonth(month, -1))}
               disabled={month <= firstMonth}
               aria-label="Previous month"
-              className="grid h-10 w-10 place-items-center border border-line text-mist transition-colors hover:border-gold hover:text-gold disabled:pointer-events-none disabled:opacity-30"
+              className="grid h-10 w-10 place-items-center border border-line text-fg-muted transition-colors hover:border-primary hover:text-primary disabled:pointer-events-none disabled:opacity-30"
             >
               ←
             </button>
@@ -155,7 +155,7 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
               onClick={() => setMonthOverride(shiftMonth(month, 1))}
               disabled={month >= lastMonth}
               aria-label="Next month"
-              className="grid h-10 w-10 place-items-center border border-line text-mist transition-colors hover:border-gold hover:text-gold disabled:pointer-events-none disabled:opacity-30"
+              className="grid h-10 w-10 place-items-center border border-line text-fg-muted transition-colors hover:border-primary hover:text-primary disabled:pointer-events-none disabled:opacity-30"
             >
               →
             </button>
@@ -163,7 +163,7 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
 
           <div className="mt-5 grid grid-cols-7 gap-1 text-center" role="presentation">
             {WEEKDAY_SHORT.map((d) => (
-              <div key={d} aria-hidden="true" className="pb-2 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-fog">
+              <div key={d} aria-hidden="true" className="pb-2 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-fg-subtle">
                 {d.slice(0, 2)}
               </div>
             ))}
@@ -179,7 +179,7 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
                   <div
                     key={date}
                     aria-hidden="true"
-                    className={`grid aspect-square place-items-center text-sm ${date < today ? "text-fog line-through decoration-fog/50" : "text-fog"}`}
+                    className={`grid aspect-square place-items-center text-sm ${date < today ? "text-fg-subtle line-through decoration-fg-subtle/50" : "text-fg-subtle"}`}
                   >
                     {day}
                   </div>
@@ -197,17 +197,17 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
                     setError(false);
                   }}
                   className={`relative grid aspect-square place-items-center text-sm font-semibold transition-colors duration-200 ${
-                    isActive ? "bg-gold text-gold-ink" : "bg-steel text-chalk hover:bg-gold/20"
+                    isActive ? "bg-primary text-on-primary" : "bg-surface-raised text-fg hover:bg-primary/20"
                   }`}
                 >
                   {day}
-                  {!isActive && <span aria-hidden="true" className="absolute bottom-1.5 h-1 w-1 rounded-full bg-gold" />}
+                  {!isActive && <span aria-hidden="true" className="absolute bottom-1.5 h-1 w-1 rounded-full bg-primary" />}
                 </button>
               );
             })}
           </div>
-          <p className="mt-4 flex items-center gap-2 text-xs text-fog">
-            <span aria-hidden="true" className="h-1 w-1 rounded-full bg-gold" /> Days with open times
+          <p className="mt-4 flex items-center gap-2 text-xs text-fg-subtle">
+            <span aria-hidden="true" className="h-1 w-1 rounded-full bg-primary" /> Days with open times
           </p>
         </div>
 
@@ -215,7 +215,7 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
         <div>
           {activeDate && (
             <fieldset aria-describedby={error && !activeSlot ? "time-error" : undefined}>
-              <legend className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">
+              <legend className="text-xs font-semibold uppercase tracking-[0.2em] text-fg-subtle">
                 {formatDateString(activeDate, "long")}
               </legend>
               <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-1">
@@ -224,8 +224,8 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
                   return (
                     <label
                       key={s.start}
-                      className={`flex cursor-pointer items-center justify-center border px-3 py-3 text-sm font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold ${
-                        checked ? "border-gold bg-gold text-gold-ink" : "border-line-strong text-chalk hover:border-gold"
+                      className={`flex cursor-pointer items-center justify-center border px-3 py-3 text-sm font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${
+                        checked ? "border-primary bg-primary text-on-primary" : "border-line-strong text-fg hover:border-primary"
                       }`}
                     >
                       <input
@@ -284,20 +284,20 @@ function NoSlots({
       </Alert>
       {others.data && others.data.length > 0 && (
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">Open times at other gyms</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-fg-subtle">Open times at other gyms</p>
           <ul className="mt-3 grid gap-2">
             {others.data.map(({ location: l, count }) => (
               <li key={l.id}>
                 <button
                   type="button"
                   onClick={() => onChangeLocation(l.id)}
-                  className="flex w-full items-center justify-between border border-line bg-slate px-5 py-4 text-left transition-colors hover:border-gold"
+                  className="flex w-full items-center justify-between border border-line bg-surface px-5 py-4 text-left transition-colors hover:border-primary"
                 >
                   <span>
                     <span className="block font-semibold">{l.name}</span>
-                    <span className="text-sm text-mist">{l.city}</span>
+                    <span className="text-sm text-fg-muted">{l.city}</span>
                   </span>
-                  <span className="text-sm text-gold">
+                  <span className="text-sm text-primary">
                     {count} open {count === 1 ? "time" : "times"} →
                   </span>
                 </button>

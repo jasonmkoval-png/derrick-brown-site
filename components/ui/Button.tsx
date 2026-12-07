@@ -5,20 +5,20 @@ type Variant = "primary" | "secondary" | "ghost";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "group inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold uppercase tracking-[0.14em] transition-[background-color,color,border-color,transform,box-shadow] duration-300 ease-out-expo disabled:pointer-events-none disabled:opacity-40 active:scale-[0.98]";
+  "group inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-[background-color,color,border-color,transform] duration-150 ease-out disabled:pointer-events-none disabled:opacity-40 active:scale-[0.98]";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-gold text-gold-ink hover:bg-gold-bright hover:shadow-[0_8px_30px_-8px_rgb(227_188_116/0.55)]",
+    "bg-primary text-on-primary hover:bg-primary-hover",
   secondary:
-    "border border-line-strong text-chalk hover:border-gold hover:text-gold",
-  ghost: "text-chalk hover:text-gold",
+    "border border-line-strong text-fg hover:border-fg hover:bg-surface-raised",
+  ghost: "text-fg hover:text-fg-muted",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-10 px-4 text-[0.7rem]",
-  md: "h-12 px-6 text-xs",
-  lg: "h-14 px-8 text-[0.8rem]",
+  sm: "h-9 px-4 text-sm",
+  md: "h-11 px-5 text-sm",
+  lg: "h-12 px-6 text-[0.9375rem]",
 };
 
 export function buttonClasses(
@@ -34,12 +34,12 @@ function Arrow() {
     <svg
       aria-hidden="true"
       viewBox="0 0 16 16"
-      className="h-3.5 w-3.5 transition-transform duration-300 ease-out-expo group-hover:translate-x-1"
+      className="h-4 w-4"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.5"
     >
-      <path d="M2 8h11M9 4l4 4-4 4" />
+      <path d="M2.5 8h11M9.5 4l4 4-4 4" />
     </svg>
   );
 }

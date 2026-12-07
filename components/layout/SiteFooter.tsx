@@ -8,60 +8,58 @@ async function CopyrightYear() {
   return <>{new Date().getFullYear()}</>;
 }
 
+const linkClass = "text-fg-muted transition-colors duration-150 hover:text-fg";
+
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line bg-ink">
+    <footer className="on-dark border-t border-line">
       <div className="container-site grid gap-12 py-16 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <Logo />
-          <p className="mt-5 max-w-xs text-sm leading-relaxed text-mist">
+          <p className="mt-6 max-w-xs text-sm leading-relaxed text-fg-muted">
             In-person basketball skills training in {SITE.region}.
           </p>
-          <p className="display mt-6 text-2xl text-gold">{SITE.tagline}</p>
+          <p className="display mt-6 text-2xl">{SITE.tagline}</p>
         </div>
 
         <nav aria-label="Footer">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">Explore</h2>
-          <ul className="mt-5 space-y-3 text-sm">
+          <h2 className="text-sm text-fg-subtle">Explore</h2>
+          <ul className="mt-4 space-y-3 text-sm">
             {NAV_ITEMS.map((item) => (
               <li key={item.label}>
                 {item.external ? (
-                  <a href={item.href} className="text-mist transition-colors hover:text-chalk">
+                  <a href={item.href} className={linkClass}>
                     {item.label}
                   </a>
                 ) : (
-                  <Link href={item.href} className="text-mist transition-colors hover:text-chalk">
+                  <Link href={item.href} className={linkClass}>
                     {item.label}
                   </Link>
                 )}
               </li>
             ))}
             <li>
-              <Link href="/account" className="text-mist transition-colors hover:text-chalk">
+              <Link href="/account" className={linkClass}>
                 My account
               </Link>
             </li>
             <li>
-              <Link href={BOOK_HREF} className="text-gold transition-colors hover:text-gold-bright">
-                Book a Session
+              <Link href={BOOK_HREF} className="font-medium text-fg underline decoration-line-strong underline-offset-4 transition-colors duration-150 hover:decoration-fg">
+                Book a session
               </Link>
             </li>
           </ul>
         </nav>
 
         <div>
-          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-fog">Contact</h2>
+          <h2 className="text-sm text-fg-subtle">Contact</h2>
           {/* TODO: Derrick's email/phone/Instagram */}
-          <ul className="mt-5 space-y-3 text-sm text-mist">
-            <li>Email — coming soon</li>
-            <li>Phone — coming soon</li>
-            <li>Instagram — coming soon</li>
-          </ul>
+          <p className="mt-4 text-sm text-fg-muted">Email, phone and Instagram coming soon</p>
         </div>
       </div>
 
       <div className="border-t border-line">
-        <div className="container-site flex flex-col gap-2 py-6 text-xs text-fog sm:flex-row sm:items-center sm:justify-between">
+        <div className="container-site flex flex-col gap-2 py-6 text-xs text-fg-subtle sm:flex-row sm:items-center sm:justify-between">
           <p>© <CopyrightYear /> Coach Derrick. All rights reserved.</p>
           <p>Boise · Meridian · Idaho</p>
         </div>

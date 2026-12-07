@@ -3,60 +3,121 @@
 /*
  * Coach Derrick design system
  * ---------------------------
- * Dark, confident base. One accent (refined gold, from THE CODE's #f9bd68 /
- * #e0bd78 family) used sparingly for CTAs and highlights.
+ * White page, black type, like a coach's whiteboard. There is no color
+ * accent: black is the accent, and solid black panels (.on-dark) carry
+ * emphasis.
+ *
+ * Two layers:
+ * - Raw colors (black, white, gray-*) are named for what they are and
+ *   never change.
+ * - Role tokens (canvas, fg, primary, ...) say what a color is for and
+ *   point at a raw color. Components only use roles, so .on-dark and
+ *   .on-light can re-point them for a black or white panel.
  */
 @theme {
-  /* Base surfaces, darkest to lightest */
-  --color-ink: #07090c;          /* page background */
-  --color-night: #0c1016;        /* alternating sections */
-  --color-slate: #121821;        /* cards */
-  --color-steel: #1a2330;        /* raised / hover */
-  --color-line: rgb(255 255 255 / 0.09);
-  --color-line-strong: rgb(255 255 255 / 0.16);
+  /* Raw colors */
+  --color-white: #ffffff;
+  --color-gray-50: #fafaf9;
+  --color-gray-100: #f5f5f4;
+  --color-gray-150: #efefee;
+  --color-gray-250: #dcdcdc;
+  --color-gray-350: #b4b4b4;
+  --color-gray-500: #8c8c8c;
+  --color-gray-600: #6b6b6b;
+  --color-gray-700: #4f4f4f;
+  --color-gray-850: #2a2a2a;
+  --color-gray-900: #1f1f1f;
+  --color-gray-950: #141414;
+  --color-black: #0a0a0a;
 
-  /* Type */
-  --color-chalk: #f4f2ed;        /* primary text (warm white) */
-  --color-mist: #aab3bf;         /* secondary text, 8.9:1 on ink */
-  --color-fog: #7d8794;          /* tertiary text, 5.3:1 on ink */
+  /* Surfaces */
+  --color-canvas: var(--color-white);         /* page background */
+  --color-canvas-alt: var(--color-gray-100);  /* alternating sections */
+  --color-surface: var(--color-gray-50);      /* cards, inputs */
+  --color-surface-raised: var(--color-gray-150); /* hover, selected */
+  --color-line: color-mix(in srgb, var(--color-black) 10%, transparent);
+  --color-line-strong: color-mix(in srgb, var(--color-black) 22%, transparent);
 
-  /* Accent: refined gold */
-  --color-gold: #e3bc74;
-  --color-gold-bright: #efcd8f;
-  --color-gold-deep: #b8924b;
-  --color-gold-ink: #1a1307;     /* text placed on gold */
+  /* Text */
+  --color-fg: var(--color-black);             /* primary text */
+  --color-fg-muted: var(--color-gray-700);    /* secondary text, 8.3:1 on white */
+  --color-fg-subtle: var(--color-gray-600);   /* meta and captions, 5.3:1 on white */
+
+  /* Primary action: black button, white text */
+  --color-primary: var(--color-black);
+  --color-primary-hover: var(--color-gray-850);
+  --color-on-primary: var(--color-white);
 
   /* Feedback */
-  --color-danger: #f08a7e;
-  --color-success: #7fd1a4;
+  --color-danger: #c62828;
+  --color-success: #15803d;
 
   --font-display: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* One easing curve for every transition */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * Black panels. The roles re-point to the dark end of the ramp, so
+ * components written for the white page work on black unchanged.
+ */
+.on-dark {
+  --color-canvas: var(--color-black);
+  --color-canvas-alt: var(--color-black);
+  --color-surface: var(--color-gray-950);
+  --color-surface-raised: var(--color-gray-900);
+  --color-line: color-mix(in srgb, var(--color-white) 12%, transparent);
+  --color-line-strong: color-mix(in srgb, var(--color-white) 26%, transparent);
+  --color-fg: var(--color-gray-50);
+  --color-fg-muted: var(--color-gray-350);
+  --color-fg-subtle: var(--color-gray-500);
+  --color-primary: var(--color-gray-50);
+  --color-primary-hover: var(--color-gray-250);
+  --color-on-primary: var(--color-black);
+  background-color: var(--color-canvas);
+  color: var(--color-fg);
+}
+
+/* A white card placed inside a black panel returns to the page roles. */
+.on-light {
+  --color-canvas: var(--color-white);
+  --color-surface: var(--color-gray-50);
+  --color-surface-raised: var(--color-gray-150);
+  --color-line: color-mix(in srgb, var(--color-black) 10%, transparent);
+  --color-line-strong: color-mix(in srgb, var(--color-black) 22%, transparent);
+  --color-fg: var(--color-black);
+  --color-fg-muted: var(--color-gray-700);
+  --color-fg-subtle: var(--color-gray-600);
+  --color-primary: var(--color-black);
+  --color-primary-hover: var(--color-gray-850);
+  --color-on-primary: var(--color-white);
+  background-color: var(--color-canvas);
+  color: var(--color-fg);
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 5.5rem; /* keep anchored sections clear of the sticky header */
+    scroll-padding-top: 5rem; /* keep anchored sections clear of the sticky header */
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    @apply bg-ink text-chalk font-sans antialiased;
+    @apply bg-canvas text-fg font-sans antialiased;
     text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    background: var(--color-gold);
-    color: var(--color-gold-ink);
+    background: var(--color-fg);
+    color: var(--color-canvas);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-gold);
+    outline: 2px solid var(--color-fg);
     outline-offset: 3px;
-    border-radius: 2px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -74,35 +135,35 @@
 }
 
 @layer components {
-  /* Condensed athletic display type */
+  /* Condensed athletic display type, for large headlines only */
   .display {
     font-family: var(--font-display);
-    font-weight: 700;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.005em;
-    line-height: 0.92;
+    letter-spacing: 0;
+    line-height: 0.94;
   }
 
-  /* Small uppercase label above headings */
+  /* Small label above headings */
   .eyebrow {
-    @apply inline-flex items-center gap-3 text-xs font-semibold uppercase text-gold;
-    letter-spacing: 0.22em;
+    @apply inline-flex items-center gap-3 text-sm font-medium text-fg-subtle;
   }
-  .eyebrow::before {
-    content: "";
-    @apply block h-px w-8 bg-gold;
+
+  /* Clipboard numbering: 01, 02, 03 */
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 }
 
 /*
- * Motion. Subtle, and only when the visitor hasn't asked for reduced motion.
- * .reveal uses scroll-driven animation where supported (no JavaScript);
- * other browsers simply show the content without animating.
+ * Motion. One short fade and rise for the hero on load, nothing on scroll.
+ * .reveal is kept as a no-op hook on older markup.
  */
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(1.5rem);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -112,16 +173,8 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .rise {
-    animation: rise 0.9s var(--ease-out-expo) both;
+    animation: rise 0.5s var(--ease-out) both;
     animation-delay: var(--delay, 0ms);
-  }
-
-  @supports (animation-timeline: view()) {
-    .reveal {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 70%;
-    }
   }
 }
 

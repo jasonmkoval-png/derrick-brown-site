@@ -14,52 +14,46 @@ export function PackageCard({ pkg }: { pkg: Package }) {
   return (
     <article
       aria-labelledby={headingId}
-      className={`reveal relative flex h-full flex-col border p-7 transition-colors duration-300 sm:p-8 ${
-        pkg.highlight
-          ? "border-gold/70 bg-[linear-gradient(180deg,#1c1a14_0%,#121821_55%)] shadow-[0_30px_80px_-40px_rgb(227_188_116/0.45)]"
-          : "border-line bg-slate hover:border-line-strong"
+      className={`relative flex h-full flex-col border p-6 sm:p-8 ${
+        pkg.highlight ? "on-dark border-transparent" : "border-line bg-canvas"
       }`}
     >
-      {pkg.highlight && (
-        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-gold" />
-      )}
-
       <div className="flex min-h-7 items-start justify-between gap-3">
-        <p className="whitespace-nowrap text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-fog">
+        <p className="whitespace-nowrap text-sm text-fg-subtle">
           {athletesLabel(pkg)}
         </p>
         {pkg.badge && <Badge>{pkg.badge}</Badge>}
       </div>
 
-      <h3 id={headingId} className="display mt-5 text-[2.1rem]">
+      <h3 id={headingId} className="display mt-4 text-3xl">
         {pkg.name}
       </h3>
 
-      <div className="mt-6 flex items-end gap-3">
-        <p className="font-display text-6xl font-bold leading-none tracking-tight">
+      <div className="mt-6 flex items-baseline gap-3">
+        <p className="font-display text-6xl font-semibold leading-none tabular-nums">
           {formatPrice(pkg.priceCents)}
         </p>
         {perSession && (
-          <p className="pb-1 text-sm font-semibold text-gold">{perSession}</p>
+          <p className="text-sm text-fg-muted">{perSession}</p>
         )}
       </div>
-      <p className="mt-2 text-xs text-fog">+ applicable fees</p>
+      <p className="mt-2 text-xs text-fg-subtle">+ applicable fees</p>
 
-      <dl className="mt-7 grid grid-cols-2 border-y border-line py-4 text-sm">
+      <dl className="mt-6 grid grid-cols-2 border-y border-line py-4 text-sm">
         <div>
           <dt className="sr-only">Sessions</dt>
-          <dd className="font-semibold">{sessionsLabel(pkg)}</dd>
+          <dd className="font-medium">{sessionsLabel(pkg)}</dd>
         </div>
         <div className="border-l border-line pl-4">
           <dt className="sr-only">Session length</dt>
-          <dd className="font-semibold">{pkg.sessionMinutes} min each</dd>
+          <dd className="font-medium">{pkg.sessionMinutes} min each</dd>
         </div>
       </dl>
 
-      <p className="mt-6 flex-1 leading-relaxed text-mist">{pkg.description}</p>
+      <p className="mt-6 flex-1 leading-relaxed text-fg-muted">{pkg.description}</p>
       {pkg.note && (
-        <p className="mt-4 text-sm font-medium text-chalk">
-          <span aria-hidden="true" className="mr-2 text-gold">—</span>
+        <p className="mt-4 text-sm font-medium text-fg">
+          <span aria-hidden="true" className="mr-2 text-fg-subtle">—</span>
           {pkg.note}
         </p>
       )}
@@ -72,7 +66,7 @@ export function PackageCard({ pkg }: { pkg: Package }) {
       >
         {/* Screen readers hear the visible words plus which package. */}
         <span>
-          Book / Purchase<span className="sr-only"> the {pkg.name}</span>
+          Book / purchase<span className="sr-only"> the {pkg.name}</span>
         </span>
       </ButtonLink>
     </article>

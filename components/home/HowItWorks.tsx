@@ -23,26 +23,22 @@ export function HowItWorks() {
     <Section id="how-it-works" labelledBy="how-h">
       <SectionHeading
         id="how-h"
-        eyebrow="How It Works"
-        title={
-          <>
-            Three steps to <span className="text-gold">the gym</span>
-          </>
-        }
+        eyebrow="How it works"
+        title="Three steps to the gym"
       />
-      <ol className="mt-14 grid gap-12 md:grid-cols-3 md:gap-8">
+      <ol className="mt-12 grid gap-12 md:grid-cols-3 md:gap-8">
         {STEPS.map((s, i) => (
-          <li key={s.n} className="reveal relative">
+          <li key={s.n}>
             <div className="flex items-center gap-4">
-              <span className="grid h-14 w-14 shrink-0 place-items-center border border-gold/60 font-display text-xl font-bold text-gold">
+              <span className="num grid h-12 w-12 shrink-0 place-items-center border border-line-strong text-sm">
                 {s.n}
               </span>
               {i < STEPS.length - 1 && (
-                <span aria-hidden="true" className="hidden h-px flex-1 bg-gradient-to-r from-line-strong to-transparent md:block" />
+                <span aria-hidden="true" className="hidden h-px flex-1 bg-line md:block" />
               )}
             </div>
-            <h3 className="display mt-7 text-4xl">{s.title}</h3>
-            <p className="mt-4 max-w-sm leading-relaxed text-mist">{s.body}</p>
+            <h3 className="display mt-8 text-4xl">{s.title}</h3>
+            <p className="mt-4 max-w-sm leading-relaxed text-fg-muted">{s.body}</p>
           </li>
         ))}
       </ol>

@@ -16,7 +16,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero />
+      <Hero featured={packages.find((p) => p.highlight)} locations={locations} />
       <About />
       <Approach />
       <Packages packages={packages} />

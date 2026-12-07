@@ -24,7 +24,7 @@ export function TimeOffTab() {
   );
   if (!data.data)
     return (
-      <div role="status" className="flex items-center gap-3 text-mist">
+      <div role="status" className="flex items-center gap-3 text-fg-muted">
         <Spinner /> Loading…
       </div>
     );
@@ -90,7 +90,7 @@ function BlockRow({ block, locations, clashes }: { block: BlockedTime; locations
     <li className="flex flex-wrap items-start justify-between gap-3 py-3">
       <div>
         <p className="font-semibold">{label}</p>
-        <p className="text-sm text-mist">
+        <p className="text-sm text-fg-muted">
           {where}
           {block.reason ? ` · ${block.reason}` : ""}
         </p>

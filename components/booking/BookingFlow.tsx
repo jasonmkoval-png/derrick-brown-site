@@ -16,7 +16,7 @@ import { TimeStep } from "./TimeStep";
 
 export function BookingSkeleton() {
   return (
-    <div role="status" className="flex items-center gap-3 border border-line bg-slate p-8 text-mist">
+    <div role="status" className="flex items-center gap-3 border border-line bg-surface p-8 text-fg-muted">
       <Spinner /> Loading booking…
     </div>
   );

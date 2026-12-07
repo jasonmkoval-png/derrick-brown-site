@@ -1,4 +1,3 @@
-import { CourtArt } from "@/components/ui/CourtArt";
 import { Section } from "@/components/ui/primitives";
 
 /*
@@ -19,72 +18,50 @@ const FACTS = [
 
 export function About() {
   return (
-    <Section id="about" tone="night" labelledBy="about-h">
-      <div className="grid gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
-        {/* Portrait */}
-        <div className="reveal">
-          {/* TODO: replace with Derrick's photos — a portrait or coaching shot (4:5). */}
-          <div
-            role="img"
-            aria-label="Photo of Coach Derrick (coming soon)"
-            className="relative aspect-[4/5] overflow-hidden border border-line bg-[linear-gradient(160deg,#18212d_0%,#0b0f14_70%)]"
-          >
-            <CourtArt className="absolute inset-0 text-chalk/[0.06]" />
-            <span
-              aria-hidden="true"
-              className="display absolute -bottom-6 -left-2 text-[12rem] leading-none text-chalk/[0.04] sm:text-[16rem]"
-            >
-              CD
-            </span>
-            <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-night to-transparent" />
-            <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between">
-              <p className="display text-3xl">
-                Coach <span className="text-gold">Derrick</span>
-              </p>
-              <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-fog">Boise, ID</p>
-            </div>
+    <Section id="about" tone="alt" labelledBy="about-h">
+      <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
+        {/* TODO: a portrait or coaching shot of Derrick (4:5) can fill this panel. */}
+        <div className="on-dark flex flex-col justify-between gap-16 p-8 sm:p-10 lg:aspect-[4/5]">
+          <div className="flex items-baseline justify-between">
+            <p className="display text-3xl">Coach Derrick</p>
+            <p className="text-sm text-fg-subtle">Boise, ID</p>
           </div>
-        </div>
-
-        {/* Copy */}
-        <div>
-          <p className="eyebrow">About</p>
-          <h2 id="about-h" className="display mt-5 text-5xl sm:text-6xl lg:text-7xl">
-            Meet Coach <span className="text-gold">Derrick</span>
-          </h2>
-
-          <dl className="mt-10 grid gap-px border border-line bg-line sm:grid-cols-3">
-            {FACTS.map((f) => (
-              <div key={f.label} className="flex flex-col-reverse gap-1 bg-night p-5">
-                <dt className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-fog">{f.label}</dt>
-                <dd className="font-display text-xl font-semibold uppercase leading-tight tracking-wide">
-                  {f.value}
-                </dd>
+          <dl className="divide-y divide-line border-y border-line">
+            {FACTS.map((f, i) => (
+              <div key={f.label} className="grid grid-cols-[2rem_1fr] gap-x-4 py-5">
+                <span aria-hidden="true" className="num row-span-2 pt-1 text-xs text-fg-subtle">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <dd className="font-display text-2xl font-semibold uppercase leading-tight">{f.value}</dd>
+                <dt className="row-start-2 col-start-2 mt-1 text-sm text-fg-muted">{f.label}</dt>
               </div>
             ))}
           </dl>
+        </div>
+
+        <div className="lg:py-4">
+          <p className="eyebrow">About</p>
+          <h2 id="about-h" className="display mt-4 text-5xl sm:text-6xl lg:text-7xl">
+            Meet Coach Derrick
+          </h2>
 
           <div className="mt-12 space-y-10">
-            <article className="reveal">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.22em] text-gold">
-                Coaching Experience
-              </h3>
-              <p className="mt-4 text-lg leading-relaxed text-mist">
+            <article>
+              <h3 className="text-sm font-medium">Coaching experience</h3>
+              <p className="mt-3 text-lg leading-relaxed text-fg-muted">
                 Derrick was mentored by the 2010–11 Los Angeles Lakers staff and spent the summer of 2011
                 learning player scouting and development under their guidance. He has coached JV and
                 Varsity high school basketball for both boys and girls, and brings ten years of
                 experience as a personal trainer.{" "}
-                <span className="text-chalk">
+                <span className="text-fg">
                   His goal is to help every student-athlete become fundamentally sound.
                 </span>
               </p>
             </article>
 
-            <article className="reveal">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.22em] text-gold">
-                Athletic Background
-              </h3>
-              <p className="mt-4 text-lg leading-relaxed text-mist">
+            <article>
+              <h3 className="text-sm font-medium">Athletic background</h3>
+              <p className="mt-3 text-lg leading-relaxed text-fg-muted">
                 Derrick earned a Division I athletic scholarship to Cal Poly, San Luis Obispo, and made
                 two starts as a freshman in the NCAA tournament before injuries cut his playing career
                 short. That experience gives him a firsthand understanding of what it takes to compete

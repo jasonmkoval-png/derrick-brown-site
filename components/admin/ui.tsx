@@ -16,11 +16,11 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="border border-line bg-slate">
+    <section className="border border-line bg-surface">
       <header className="flex flex-col gap-3 border-b border-line p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
         <div>
           <h2 className="font-display text-2xl font-bold uppercase tracking-wide">{title}</h2>
-          {description && <p className="mt-1 max-w-2xl text-sm text-mist">{description}</p>}
+          {description && <p className="mt-1 max-w-2xl text-sm text-fg-muted">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
       </header>
@@ -48,7 +48,7 @@ export function LinkButton({
       onClick={onClick}
       aria-label={label}
       className={`text-xs font-semibold uppercase tracking-[0.14em] underline decoration-line-strong underline-offset-4 transition-colors ${
-        tone === "danger" ? "text-danger/90 hover:text-danger" : "text-mist hover:text-gold"
+        tone === "danger" ? "text-danger/90 hover:text-danger" : "text-fg-muted hover:text-primary"
       }`}
     >
       {children}
@@ -60,10 +60,10 @@ export function StatusPill({ active }: { active: boolean }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] ${
-        active ? "bg-success/15 text-success" : "bg-steel text-fog"
+        active ? "bg-success/15 text-success" : "bg-surface-raised text-fg-subtle"
       }`}
     >
-      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${active ? "bg-success" : "bg-fog"}`} />
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${active ? "bg-success" : "bg-fg-subtle"}`} />
       {active ? "Active" : "Inactive"}
     </span>
   );
@@ -81,13 +81,13 @@ export function Checkbox({
   id?: string;
 }) {
   return (
-    <label htmlFor={id} className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-chalk">
+    <label htmlFor={id} className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-fg">
       <input
         id={id}
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 cursor-pointer accent-[var(--color-gold)]"
+        className="h-4 w-4 cursor-pointer accent-[var(--color-primary)]"
       />
       {children}
     </label>
@@ -134,5 +134,5 @@ export function SaveMessage({ message }: { message: { tone: "error" | "success";
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="border border-dashed border-line-strong p-5 text-sm text-fog">{children}</p>;
+  return <p className="border border-dashed border-line-strong p-5 text-sm text-fg-subtle">{children}</p>;
 }

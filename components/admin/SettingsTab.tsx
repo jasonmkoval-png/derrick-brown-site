@@ -16,7 +16,7 @@ export function SettingsTab() {
       {settings.data ? (
         <SettingsForm initial={settings.data} />
       ) : (
-        <div role="status" className="flex items-center gap-3 text-mist">
+        <div role="status" className="flex items-center gap-3 text-fg-muted">
           <Spinner /> Loading…
         </div>
       )}
