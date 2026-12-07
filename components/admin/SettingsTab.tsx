@@ -3,7 +3,7 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, Select, Spinner, TextInput } from "@/components/ui/form";
-import { completeCheckout, getAvailableSlots, getSettings, resetMockDb, saveSettings } from "@/lib/data";
+import { getSettings, saveSettings } from "@/lib/data";
 import { useAsync, useDataVersion } from "@/lib/hooks";
 import type { BookingSettings } from "@/lib/types";
 import { Panel, SaveMessage, useSaver } from "./ui";
@@ -20,7 +20,6 @@ export function SettingsTab() {
           <Spinner /> Loading…
         </div>
       )}
-      <DevTools />
     </div>
   );
 }
@@ -118,71 +117,6 @@ function SettingsForm({ initial }: { initial: BookingSettings }) {
           <SaveMessage message={saver.message} />
         </div>
       </form>
-    </Panel>
-  );
-}
-
-/** Development helpers. Not part of the real product. */
-function DevTools() {
-  const saver = useSaver();
-
-  const addSamples = () =>
-    saver.run(async () => {
-      // Book the next few open times so the calendar has something to show.
-      const picks: { packageId: string; locationId: string; athletes: number }[] = [
-        { packageId: "light", locationId: "prolab", athletes: 1 },
-        { packageId: "assessment", locationId: "south-meridian-ymca", athletes: 1 },
-        { packageId: "elite", locationId: "west-boise-ymca", athletes: 3 },
-      ];
-      let made = 0;
-      for (const [i, p] of picks.entries()) {
-        const [slot] = await getAvailableSlots({ packageId: p.packageId, locationId: p.locationId });
-        if (!slot) continue;
-        await completeCheckout({
-          packageId: p.packageId,
-          locationId: p.locationId,
-          start: slot.start,
-          customer: { name: `Sample Parent ${i + 1}`, email: `sample${i + 1}@example.com`, phone: "(208) 555-0100" },
-          athletes: Array.from({ length: p.athletes }, (_, j) => ({
-            name: `Sample Athlete ${String.fromCharCode(65 + j)}`,
-            age: 12 + j,
-            skillLevel: "intermediate" as const,
-          })),
-          notes: "Sample booking created from the admin dev tools.",
-        });
-        made++;
-      }
-      if (made === 0) throw new Error("No open times to book.");
-    }, "Sample bookings added. See the Calendar tab.");
-
-  return (
-    <Panel
-      title="Test tools (dev only)"
-      description="For trying the site out. These buttons disappear once real data is connected."
-    >
-      {/* TODO: Supabase — remove this panel. */}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" variant="secondary" onClick={addSamples} disabled={saver.busy}>
-          Add 3 sample bookings
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={saver.busy}
-          onClick={() => {
-            if (
-              window.confirm(
-                "Erase all test bookings, customers and schedule changes in this browser, and restore the sample schedule?",
-              )
-            ) {
-              void saver.run(async () => resetMockDb(), "All test data reset.");
-            }
-          }}
-        >
-          Reset all test data
-        </Button>
-        <SaveMessage message={saver.message} />
-      </div>
     </Panel>
   );
 }

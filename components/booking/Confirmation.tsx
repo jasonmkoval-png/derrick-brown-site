@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { ButtonLink, Button } from "@/components/ui/Button";
 import { Alert, Spinner } from "@/components/ui/form";
-import { getAccountByEmail, getBooking } from "@/lib/data";
+import { getBooking } from "@/lib/data";
 import { directionsUrl, fullAddress, sessionsLabel } from "@/lib/format";
 import { useAsync, useIsClient } from "@/lib/hooks";
 import { downloadIcs } from "@/lib/ics";
@@ -45,10 +45,7 @@ function ConfirmationBody() {
   const id = useSearchParams().get("booking") ?? "";
   const state = useAsync(async () => {
     const detail = await getBooking(id);
-    if (!detail?.customer) return { detail, remaining: 0 };
-    const account = await getAccountByEmail(detail.customer.email);
-    const purchase = account?.purchases.find((p) => p.purchase.id === detail.booking.purchaseId);
-    return { detail, remaining: purchase?.creditsRemaining ?? 0 };
+    return { detail, remaining: detail?.creditsRemaining ?? 0 };
   }, [id]);
 
   if (state.loading)
@@ -65,8 +62,7 @@ function ConfirmationBody() {
       <div className="max-w-xl">
         <Heading eyebrow="Booking">Booking not found</Heading>
         <Alert tone="info" title="We couldn't find that booking">
-          This link may be incomplete, or the booking was made in another browser. While the site is in test mode,
-          bookings are saved only in the browser where they were made.
+          This link may be incomplete. Sign in to your account to see all your bookings.
         </Alert>
         <div className="mt-8 flex flex-wrap gap-3">
           <ButtonLink href="/account" variant="secondary">

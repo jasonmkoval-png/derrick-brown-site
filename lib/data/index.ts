@@ -1,18 +1,20 @@
 /**
  * DATA ACCESS — the only module the UI uses to read or change data.
  *
- * Right now every function works on mock data (lib/data/store.ts, saved in
- * the browser's localStorage). Every function is async and returns plain
- * objects, exactly like a database call would.
+ * Every function talks to Supabase (tables and functions in
+ * supabase/schema.sql). Row Level Security in the database decides what the
+ * current visitor may see or change:
+ * - anyone: packages, gyms, opening hours, settings, open slots, booking;
+ * - a signed-in customer: their own account, booking and cancelling;
+ * - Derrick (admin): everything.
  *
- * TODO: Supabase — replace the body of each function with a Supabase query
- * (tables in supabase/schema.sql). Function names, inputs and outputs stay
- * the same, so pages and components don't change.
+ * Function names, inputs and outputs match the earlier mock version, so
+ * pages and components didn't change.
  */
-import { PACKAGES } from "@/data/packages";
-import { getAvailableSlots as computeSlots, isSlotAvailable, lastBookableDate } from "@/lib/availability";
-import { newId } from "@/lib/id";
-import { addDays, isValidDate, timeToMinutes, toLocalDate } from "@/lib/time";
+import type { PostgrestError } from "@supabase/supabase-js";
+import { getAvailableSlots as computeSlots, lastBookableDate } from "@/lib/availability";
+import { supabase } from "@/lib/supabase";
+import { addDays, isValidDate, timeToMinutes, toLocalDate, zonedTimeToUtc } from "@/lib/time";
 import type {
   Athlete,
   AvailabilityRule,
@@ -26,15 +28,20 @@ import type {
   SessionCredit,
   SkillLevel,
   Slot,
+  Weekday,
 } from "@/lib/types";
-import { load, update, type MockDb } from "./store";
 
-export { CHANGE_EVENT, STORAGE_KEY, resetMockDb } from "./store";
+/** Fired on window after a change, so open screens reload their data. */
+export const CHANGE_EVENT = "coach-derrick:data-changed";
+
+function changed() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CHANGE_EVENT));
+}
 
 /** Error with a message that is safe to show to the visitor. */
 export class DataError extends Error {
   constructor(
-    public code: "NOT_FOUND" | "VALIDATION" | "SLOT_TAKEN" | "NO_CREDITS" | "TOO_LATE",
+    public code: "NOT_FOUND" | "VALIDATION" | "SLOT_TAKEN" | "NO_CREDITS" | "TOO_LATE" | "NOT_ALLOWED",
     message: string,
   ) {
     super(message);
@@ -42,26 +49,240 @@ export class DataError extends Error {
   }
 }
 
-const byOrder = <T extends { sortOrder: number }>(a: T, b: T) => a.sortOrder - b.sortOrder;
+const NOT_ALLOWED = "You need to be signed in as Derrick to make this change.";
+const SLOT_TAKEN = "Sorry, that time was just taken or is no longer available. Please pick another time.";
+
+/** Turns a database error into a DataError with a friendly message. */
+function fail(error: PostgrestError): never {
+  const hint = error.hint as DataError["code"] | null;
+  if (hint && ["NOT_FOUND", "VALIDATION", "SLOT_TAKEN", "NO_CREDITS", "TOO_LATE"].includes(hint)) {
+    throw new DataError(hint, error.message);
+  }
+  if (error.code === "23P01") throw new DataError("SLOT_TAKEN", SLOT_TAKEN); // overlapping sessions
+  if (error.code === "42501") throw new DataError("NOT_ALLOWED", NOT_ALLOWED); // blocked by security rules
+  if (error.code === "23514") throw new DataError("VALIDATION", "One of the values is out of range.");
+  throw new Error(`Database error: ${error.message}`);
+}
+
+/** Unwraps a Supabase result, throwing on error. */
+function must<T>(res: { data: T | null; error: PostgrestError | null }): T {
+  if (res.error) fail(res.error);
+  return res.data as T;
+}
+
+/**
+ * For updates and deletes: the database silently skips rows the visitor
+ * isn't allowed to change, so "no rows changed" means not allowed.
+ */
+function mustChange<T>(res: { data: T[] | null; error: PostgrestError | null }): T {
+  const rows = must(res);
+  if (!rows || rows.length === 0) throw new DataError("NOT_ALLOWED", NOT_ALLOWED);
+  return rows[0];
+}
+
+// ======================================================= row ↔ type mapping
+// The database uses snake_case and UTC timestamps; the app uses camelCase
+// and ISO strings ending in "Z".
+
+const iso = (s: string) => new Date(s).toISOString();
+const hhmm = (t: string) => t.slice(0, 5); // "16:00:00" → "16:00"
+
+type PackageRow = {
+  id: string;
+  name: string;
+  description: string;
+  athletes_min: number;
+  athletes_max: number;
+  sessions: number;
+  session_minutes: number;
+  price_cents: number;
+  badge: string | null;
+  highlight: boolean;
+  note: string | null;
+  value_tag: string | null;
+  active: boolean;
+  sort_order: number;
+};
+const toPackage = (r: PackageRow): Package => ({
+  id: r.id,
+  name: r.name,
+  description: r.description,
+  athletesMin: r.athletes_min,
+  athletesMax: r.athletes_max,
+  sessions: r.sessions,
+  sessionMinutes: r.session_minutes,
+  priceCents: r.price_cents,
+  badge: r.badge ?? undefined,
+  highlight: r.highlight,
+  note: r.note ?? undefined,
+  valueTag: r.value_tag ?? undefined,
+  active: r.active,
+  sortOrder: r.sort_order,
+});
+
+type LocationRow = Omit<Location, "sortOrder"> & { sort_order: number };
+const toLocation = (r: LocationRow): Location => ({
+  id: r.id,
+  name: r.name,
+  street: r.street,
+  city: r.city,
+  state: r.state,
+  zip: r.zip,
+  active: r.active,
+  sortOrder: r.sort_order,
+});
+
+type RuleRow = {
+  id: string;
+  location_id: string;
+  kind: "weekly" | "date";
+  weekday: number | null;
+  date: string | null;
+  start_time: string;
+  end_time: string;
+  active: boolean;
+};
+const toRule = (r: RuleRow): AvailabilityRule => {
+  const base = { id: r.id, locationId: r.location_id, startTime: hhmm(r.start_time), endTime: hhmm(r.end_time), active: r.active };
+  return r.kind === "weekly"
+    ? { ...base, kind: "weekly", weekday: r.weekday as Weekday }
+    : { ...base, kind: "date", date: r.date as string };
+};
+
+type BlockRow = { id: string; location_id: string | null; start_at: string; end_at: string; reason: string | null };
+const toBlock = (r: BlockRow): BlockedTime => ({
+  id: r.id,
+  locationId: r.location_id,
+  start: iso(r.start_at),
+  end: iso(r.end_at),
+  reason: r.reason ?? undefined,
+});
+
+type SettingsRow = {
+  min_notice_hours: number;
+  buffer_minutes: number;
+  slot_interval_minutes: number;
+  max_advance_days: number;
+};
+const toSettings = (r: SettingsRow): BookingSettings => ({
+  minNoticeHours: r.min_notice_hours,
+  bufferMinutes: r.buffer_minutes,
+  slotIntervalMinutes: r.slot_interval_minutes,
+  maxAdvanceDays: r.max_advance_days,
+});
+
+type CustomerRow = { id: string; name: string; email: string; phone?: string | null; created_at: string };
+const toCustomer = (r: CustomerRow): Customer => ({
+  id: r.id,
+  name: r.name,
+  email: r.email,
+  phone: r.phone ?? "",
+  createdAt: iso(r.created_at),
+});
+
+type AthleteRow = { id: string; customer_id: string; name: string; age: number; skill_level: SkillLevel; created_at: string };
+const toAthlete = (r: AthleteRow): Athlete => ({
+  id: r.id,
+  customerId: r.customer_id,
+  name: r.name,
+  age: r.age,
+  skillLevel: r.skill_level,
+  createdAt: iso(r.created_at),
+});
+
+type PurchaseRow = {
+  id: string;
+  customer_id: string;
+  package_id: string;
+  amount_cents: number;
+  status: Purchase["status"];
+  stripe_checkout_session_id: string | null;
+  created_at: string;
+};
+const toPurchase = (r: PurchaseRow, athleteIds: string[]): Purchase => ({
+  id: r.id,
+  customerId: r.customer_id,
+  packageId: r.package_id,
+  athleteIds,
+  amountCents: r.amount_cents,
+  status: r.status,
+  stripeCheckoutSessionId: r.stripe_checkout_session_id ?? undefined,
+  createdAt: iso(r.created_at),
+});
+
+type CreditRow = {
+  id: string;
+  purchase_id: string;
+  customer_id: string;
+  package_id: string;
+  status: SessionCredit["status"];
+  booking_id: string | null;
+};
+
+type BookingRow = {
+  id: string;
+  customer_id: string;
+  purchase_id: string;
+  credit_id: string;
+  package_id: string;
+  location_id: string;
+  start_at: string;
+  end_at: string;
+  status: Booking["status"];
+  notes: string | null;
+  created_at: string;
+};
+const toBooking = (r: BookingRow, athleteIds: string[]): Booking => ({
+  id: r.id,
+  customerId: r.customer_id,
+  purchaseId: r.purchase_id,
+  creditId: r.credit_id,
+  packageId: r.package_id,
+  locationId: r.location_id,
+  athleteIds,
+  start: iso(r.start_at),
+  end: iso(r.end_at),
+  status: r.status,
+  notes: r.notes ?? undefined,
+  createdAt: iso(r.created_at),
+});
+
+/** Start and end (exclusive) of a range of local dates, as UTC instants. */
+function dayRange(fromDate: string, toDate: string) {
+  return {
+    from: zonedTimeToUtc(fromDate, "00:00").toISOString(),
+    to: zonedTimeToUtc(addDays(toDate, 1), "00:00").toISOString(),
+  };
+}
 
 // =============================================================== catalog
 
 export async function getPackages(): Promise<Package[]> {
-  return PACKAGES.filter((p) => p.active).sort(byOrder);
+  const rows = must(await supabase().from("packages").select("*").eq("active", true).order("sort_order"));
+  return (rows as PackageRow[]).map(toPackage);
 }
 
 export async function getPackage(id: string): Promise<Package | null> {
-  return PACKAGES.find((p) => p.id === id && p.active) ?? null;
+  const row = must(await supabase().from("packages").select("*").eq("id", id).eq("active", true).maybeSingle());
+  return row ? toPackage(row as PackageRow) : null;
+}
+
+/** Every package, including retired ones (for showing past purchases). */
+async function getAllPackages(): Promise<Map<string, Package>> {
+  const rows = must(await supabase().from("packages").select("*"));
+  return new Map((rows as PackageRow[]).map((r) => [r.id, toPackage(r)]));
 }
 
 export async function getLocations(opts: { includeInactive?: boolean } = {}): Promise<Location[]> {
-  return load()
-    .locations.filter((l) => opts.includeInactive || l.active)
-    .sort(byOrder);
+  let q = supabase().from("locations").select("*");
+  if (!opts.includeInactive) q = q.eq("active", true);
+  const rows = must(await q.order("sort_order"));
+  return (rows as LocationRow[]).map(toLocation);
 }
 
 export async function getLocation(id: string): Promise<Location | null> {
-  return load().locations.find((l) => l.id === id) ?? null;
+  const row = must(await supabase().from("locations").select("*").eq("id", id).maybeSingle());
+  return row ? toLocation(row as LocationRow) : null;
 }
 
 export type LocationInput = Omit<Location, "id" | "sortOrder"> & { id?: string };
@@ -76,39 +297,33 @@ export async function saveLocation(input: LocationInput): Promise<Location> {
   if (!/^[A-Z]{2}$/.test(state)) throw new DataError("VALIDATION", "State must be a 2-letter code, e.g. ID.");
   if (!/^\d{5}(-\d{4})?$/.test(zip)) throw new DataError("VALIDATION", "ZIP must be 5 digits.");
 
-  return update((db) => {
-    const existing = input.id ? db.locations.find((l) => l.id === input.id) : undefined;
-    if (existing) {
-      Object.assign(existing, { name, street, city, state, zip, active: input.active });
-      return { ...existing };
-    }
-    const loc: Location = {
-      id: newId("loc"),
-      name,
-      street,
-      city,
-      state,
-      zip,
-      active: input.active,
-      sortOrder: Math.max(0, ...db.locations.map((l) => l.sortOrder)) + 1,
-    };
-    db.locations.push(loc);
-    return { ...loc };
-  });
+  const fields = { name, street, city, state, zip, active: input.active };
+  let row: LocationRow;
+  if (input.id) {
+    row = mustChange(await supabase().from("locations").update(fields).eq("id", input.id).select());
+  } else {
+    const last = must(
+      await supabase().from("locations").select("sort_order").order("sort_order", { ascending: false }).limit(1),
+    ) as { sort_order: number }[];
+    const sort_order = (last[0]?.sort_order ?? 0) + 1;
+    row = must(await supabase().from("locations").insert({ ...fields, sort_order }).select().single());
+  }
+  changed();
+  return toLocation(row);
 }
 
 export async function setLocationActive(id: string, active: boolean): Promise<void> {
-  update((db) => {
-    const loc = db.locations.find((l) => l.id === id);
-    if (!loc) throw new DataError("NOT_FOUND", "Location not found.");
-    loc.active = active;
-  });
+  mustChange(await supabase().from("locations").update({ active }).eq("id", id).select());
+  changed();
 }
 
 // ========================================================== availability
 
 export async function getAvailabilityRules(locationId?: string): Promise<AvailabilityRule[]> {
-  return load().rules.filter((r) => !locationId || r.locationId === locationId);
+  let q = supabase().from("availability_rules").select("*");
+  if (locationId) q = q.eq("location_id", locationId);
+  const rows = must(await q);
+  return (rows as RuleRow[]).map(toRule);
 }
 
 export type AvailabilityRuleInput =
@@ -128,48 +343,59 @@ export async function saveAvailabilityRule(input: AvailabilityRuleInput): Promis
   if (input.kind === "date" && !isValidDate(input.date)) throw new DataError("VALIDATION", "Pick a valid date.");
   if (input.kind === "weekly" && !(input.weekday >= 0 && input.weekday <= 6))
     throw new DataError("VALIDATION", "Pick a day of the week.");
+  if (!(await getLocation(input.locationId))) throw new DataError("VALIDATION", "Pick a location.");
 
-  return update((db) => {
-    if (!db.locations.some((l) => l.id === input.locationId))
-      throw new DataError("VALIDATION", "Pick a location.");
-    const rule = { ...input, id: input.id ?? newId("rule") } as AvailabilityRule;
-    const i = db.rules.findIndex((r) => r.id === rule.id);
-    if (i >= 0) db.rules[i] = rule;
-    else db.rules.push(rule);
-    return { ...rule };
-  });
+  const fields = {
+    location_id: input.locationId,
+    kind: input.kind,
+    weekday: input.kind === "weekly" ? input.weekday : null,
+    date: input.kind === "date" ? input.date : null,
+    start_time: input.startTime,
+    end_time: input.endTime,
+    active: input.active,
+  };
+  const row: RuleRow = input.id
+    ? mustChange(await supabase().from("availability_rules").update(fields).eq("id", input.id).select())
+    : must(await supabase().from("availability_rules").insert(fields).select().single());
+  changed();
+  return toRule(row);
 }
 
 export async function deleteAvailabilityRule(id: string): Promise<void> {
-  update((db) => {
-    db.rules = db.rules.filter((r) => r.id !== id);
-  });
+  mustChange(await supabase().from("availability_rules").delete().eq("id", id).select());
+  changed();
 }
 
+/** Derrick's time off. Only Derrick can read these (others get an empty list). */
 export async function getBlockedTimes(): Promise<BlockedTime[]> {
-  return [...load().blocked].sort((a, b) => a.start.localeCompare(b.start));
+  const rows = must(await supabase().from("blocked_times").select("*").order("start_at"));
+  return (rows as BlockRow[]).map(toBlock);
 }
 
 export async function saveBlockedTime(input: Omit<BlockedTime, "id"> & { id?: string }): Promise<BlockedTime> {
   if (!(Date.parse(input.end) > Date.parse(input.start)))
     throw new DataError("VALIDATION", "The block must end after it starts.");
-  return update((db) => {
-    const block: BlockedTime = { ...input, id: input.id ?? newId("block") };
-    const i = db.blocked.findIndex((b) => b.id === block.id);
-    if (i >= 0) db.blocked[i] = block;
-    else db.blocked.push(block);
-    return { ...block };
-  });
+  const fields = {
+    location_id: input.locationId,
+    start_at: input.start,
+    end_at: input.end,
+    reason: input.reason?.trim() || null,
+  };
+  const row: BlockRow = input.id
+    ? mustChange(await supabase().from("blocked_times").update(fields).eq("id", input.id).select())
+    : must(await supabase().from("blocked_times").insert(fields).select().single());
+  changed();
+  return toBlock(row);
 }
 
 export async function deleteBlockedTime(id: string): Promise<void> {
-  update((db) => {
-    db.blocked = db.blocked.filter((b) => b.id !== id);
-  });
+  mustChange(await supabase().from("blocked_times").delete().eq("id", id).select());
+  changed();
 }
 
 export async function getSettings(): Promise<BookingSettings> {
-  return { ...load().settings };
+  const row: SettingsRow = must(await supabase().from("booking_settings").select("*").eq("id", true).single());
+  return toSettings(row);
 }
 
 export async function saveSettings(input: BookingSettings): Promise<BookingSettings> {
@@ -180,10 +406,20 @@ export async function saveSettings(input: BookingSettings): Promise<BookingSetti
     Number.isInteger(s.slotIntervalMinutes) && s.slotIntervalMinutes >= 5 && s.slotIntervalMinutes <= 120 &&
     Number.isInteger(s.maxAdvanceDays) && s.maxAdvanceDays >= 1 && s.maxAdvanceDays <= 365;
   if (!ok) throw new DataError("VALIDATION", "Check the booking settings: one of the values is out of range.");
-  return update((db) => {
-    db.settings = { ...s };
-    return { ...s };
-  });
+  const row: SettingsRow = mustChange(
+    await supabase()
+      .from("booking_settings")
+      .update({
+        min_notice_hours: s.minNoticeHours,
+        buffer_minutes: s.bufferMinutes,
+        slot_interval_minutes: s.slotIntervalMinutes,
+        max_advance_days: s.maxAdvanceDays,
+      })
+      .eq("id", true)
+      .select(),
+  );
+  changed();
+  return toSettings(row);
 }
 
 // ================================================================= slots
@@ -200,43 +436,40 @@ export type SlotRequest = {
 };
 
 export async function getAvailableSlots(req: SlotRequest): Promise<Slot[]> {
-  const db = load();
-  const pkg = PACKAGES.find((p) => p.id === req.packageId);
-  const loc = db.locations.find((l) => l.id === req.locationId);
-  if (!pkg || !loc || !loc.active) return [];
   const now = req.now ?? new Date();
+  const [pkg, loc, rules, settings] = await Promise.all([
+    getPackage(req.packageId),
+    getLocation(req.locationId),
+    getAvailabilityRules(req.locationId),
+    getSettings(),
+  ]);
+  if (!pkg || !loc || !loc.active) return [];
+
+  const fromDate = req.fromDate ?? toLocalDate(now);
+  const toDate = req.toDate ?? lastBookableDate(now, settings);
+  // A day of margin each side, so the buffer around nearby sessions counts.
+  const range = dayRange(addDays(fromDate, -1), addDays(toDate, 1));
+  // Busy times only: start/end of other sessions and time off, no names.
+  const busy = must(
+    await supabase().rpc("get_busy_times", { p_from: range.from, p_to: range.to }),
+  ) as { kind: "booking" | "block"; location_id: string | null; start_at: string; end_at: string }[];
+
   return computeSlots({
     locationId: loc.id,
     durationMinutes: pkg.sessionMinutes,
-    fromDate: req.fromDate ?? toLocalDate(now),
-    toDate: req.toDate ?? lastBookableDate(now, db.settings),
+    fromDate,
+    toDate,
     now,
-    rules: db.rules,
-    blocked: db.blocked,
-    bookings: db.bookings,
-    settings: db.settings,
+    rules,
+    blocked: busy
+      .filter((b) => b.kind === "block")
+      .map((b, i) => ({ id: `block_${i}`, locationId: b.location_id, start: iso(b.start_at), end: iso(b.end_at) })),
+    bookings: busy
+      .filter((b) => b.kind === "booking")
+      .map((b, i) => ({ id: `busy_${i}`, start: iso(b.start_at), end: iso(b.end_at), status: "confirmed" as const })),
+    settings,
     ignoreBookingId: req.ignoreBookingId,
   });
-}
-
-function assertSlotFree(db: MockDb, pkg: Package, locationId: string, start: string, now: Date) {
-  const loc = db.locations.find((l) => l.id === locationId);
-  if (!loc || !loc.active) throw new DataError("VALIDATION", "That location is not available.");
-  const free = isSlotAvailable(
-    {
-      locationId,
-      durationMinutes: pkg.sessionMinutes,
-      now,
-      rules: db.rules,
-      blocked: db.blocked,
-      bookings: db.bookings,
-      settings: db.settings,
-    },
-    start,
-  );
-  if (!free) {
-    throw new DataError("SLOT_TAKEN", "Sorry, that time was just taken or is no longer available. Please pick another time.");
-  }
 }
 
 // ============================================================ checkout
@@ -253,6 +486,7 @@ export type CheckoutInput = {
   notes?: string;
   /** TODO: Stripe Checkout — the paid Stripe session id, once connected. */
   stripeCheckoutSessionId?: string;
+  /** Not used: the database checks against its own clock. */
   now?: Date;
 };
 
@@ -264,110 +498,73 @@ export type CheckoutResult = {
   booking: Booking;
 };
 
+type BookingJson = BookingRow & { athlete_ids: string[] };
+
 /**
- * Records a paid purchase and books its first session, all-or-nothing.
- * Call only after payment succeeds.
- * TODO: Supabase — do this in one database transaction (an RPC function),
- * triggered by the Stripe webhook, so two people can't take the same slot.
+ * Records a paid purchase and books its first session, all-or-nothing, in
+ * one database transaction (complete_checkout in supabase/schema.sql), so
+ * two people can't take the same slot.
+ * TODO: Stripe Checkout — call this from the Stripe webhook instead.
  */
 export async function completeCheckout(input: CheckoutInput): Promise<CheckoutResult> {
-  const pkg = PACKAGES.find((p) => p.id === input.packageId && p.active);
-  if (!pkg) throw new DataError("NOT_FOUND", "That package is no longer available.");
-  if (input.athletes.length < pkg.athletesMin || input.athletes.length > pkg.athletesMax)
-    throw new DataError("VALIDATION", `The ${pkg.name} is for ${pkg.athletesMin}–${pkg.athletesMax} athletes.`);
-  const now = input.now ?? new Date();
-
-  return update((db) => {
-    assertSlotFree(db, pkg, input.locationId, input.start, now);
-
-    const created = now.toISOString();
-    const email = input.customer.email.trim().toLowerCase();
-    let customer = db.customers.find((c) => c.email === email);
-    if (customer) {
-      customer.name = input.customer.name.trim();
-      customer.phone = input.customer.phone.trim();
-    } else {
-      customer = { id: newId("cus"), name: input.customer.name.trim(), email, phone: input.customer.phone.trim(), createdAt: created };
-      db.customers.push(customer);
-    }
-
-    const athletes: Athlete[] = input.athletes.map((a) => {
-      const name = a.name.trim();
-      const existing = db.athletes.find(
-        (x) => x.customerId === customer!.id && x.name.toLowerCase() === name.toLowerCase(),
-      );
-      if (existing) {
-        existing.age = a.age;
-        existing.skillLevel = a.skillLevel;
-        return existing;
-      }
-      const athlete: Athlete = { id: newId("ath"), customerId: customer!.id, name, age: a.age, skillLevel: a.skillLevel, createdAt: created };
-      db.athletes.push(athlete);
-      return athlete;
-    });
-    const athleteIds = athletes.map((a) => a.id);
-
-    const purchase: Purchase = {
-      id: newId("pur"),
-      customerId: customer.id,
-      packageId: pkg.id,
-      athleteIds,
-      amountCents: pkg.priceCents,
-      status: "paid",
-      stripeCheckoutSessionId: input.stripeCheckoutSessionId,
-      createdAt: created,
-    };
-    db.purchases.push(purchase);
-
-    const credits: SessionCredit[] = Array.from({ length: pkg.sessions }, () => ({
-      id: newId("cr"),
-      purchaseId: purchase.id,
-      customerId: customer!.id,
-      packageId: pkg.id,
-      status: "available" as const,
-      bookingId: null,
-    }));
-    db.credits.push(...credits);
-
-    const booking = makeBooking(db, pkg, purchase, credits[0], input.locationId, input.start, athleteIds, input.notes, created);
-    return structuredClone({ customer, athletes, purchase, credits, booking });
-  });
-}
-
-function makeBooking(
-  db: MockDb,
-  pkg: Package,
-  purchase: Purchase,
-  credit: SessionCredit,
-  locationId: string,
-  start: string,
-  athleteIds: string[],
-  notes: string | undefined,
-  createdAt: string,
-): Booking {
-  const booking: Booking = {
-    id: newId("bk"),
-    customerId: purchase.customerId,
-    purchaseId: purchase.id,
-    creditId: credit.id,
-    packageId: pkg.id,
-    locationId,
-    athleteIds,
-    start,
-    end: new Date(Date.parse(start) + pkg.sessionMinutes * 60_000).toISOString(),
-    status: "confirmed",
-    notes: notes?.trim() || undefined,
-    createdAt,
+  const res = must(
+    await supabase().rpc("complete_checkout", {
+      p_package_id: input.packageId,
+      p_location_id: input.locationId,
+      p_start: input.start,
+      p_name: input.customer.name,
+      p_email: input.customer.email,
+      p_phone: input.customer.phone,
+      p_athletes: input.athletes,
+      p_notes: input.notes ?? null,
+      p_stripe_checkout_session_id: input.stripeCheckoutSessionId ?? null,
+    }),
+  ) as {
+    customer_id: string;
+    athlete_ids: string[];
+    purchase: PurchaseRow;
+    credit_ids: string[];
+    booking: BookingJson;
   };
-  db.bookings.push(booking);
-  credit.status = "booked";
-  credit.bookingId = booking.id;
-  return booking;
+
+  const booking = toBooking(res.booking, res.booking.athlete_ids);
+  const purchase = toPurchase(res.purchase, res.athlete_ids);
+  changed();
+  return {
+    customer: {
+      id: res.customer_id,
+      name: input.customer.name.trim(),
+      email: input.customer.email.trim().toLowerCase(),
+      phone: input.customer.phone.trim(),
+      createdAt: purchase.createdAt,
+    },
+    athletes: res.athlete_ids.map((id, i) => ({
+      id,
+      customerId: res.customer_id,
+      name: input.athletes[i]?.name.trim() ?? "",
+      age: input.athletes[i]?.age ?? 0,
+      skillLevel: input.athletes[i]?.skillLevel ?? "beginner",
+      createdAt: purchase.createdAt,
+    })),
+    purchase,
+    credits: res.credit_ids.map((id) => ({
+      id,
+      purchaseId: purchase.id,
+      customerId: res.customer_id,
+      packageId: purchase.packageId,
+      status: id === booking.creditId ? "booked" : "available",
+      bookingId: id === booking.creditId ? booking.id : null,
+    })),
+    booking,
+  };
 }
 
 // ============================================== account (credits, bookings)
 
-/** Book a session using one of a purchase's remaining credits (from /account). */
+/**
+ * Book a session using one of a purchase's remaining credits (from /account).
+ * The database checks that the signed-in person owns the purchase.
+ */
 export async function bookWithCredit(input: {
   customerId: string;
   purchaseId: string;
@@ -376,44 +573,27 @@ export async function bookWithCredit(input: {
   notes?: string;
   now?: Date;
 }): Promise<Booking> {
-  const now = input.now ?? new Date();
-  return update((db) => {
-    const purchase = db.purchases.find((p) => p.id === input.purchaseId && p.customerId === input.customerId);
-    if (!purchase || purchase.status !== "paid") throw new DataError("NOT_FOUND", "Purchase not found.");
-    const pkg = PACKAGES.find((p) => p.id === purchase.packageId);
-    if (!pkg) throw new DataError("NOT_FOUND", "Package not found.");
-    const credit = db.credits.find((c) => c.purchaseId === purchase.id && c.status === "available");
-    if (!credit) throw new DataError("NO_CREDITS", "There are no sessions left on this package.");
-    assertSlotFree(db, pkg, input.locationId, input.start, now);
-    return structuredClone(
-      makeBooking(db, pkg, purchase, credit, input.locationId, input.start, purchase.athleteIds, input.notes, now.toISOString()),
-    );
-  });
+  const row = must(
+    await supabase().rpc("book_with_credit", {
+      p_purchase_id: input.purchaseId,
+      p_location_id: input.locationId,
+      p_start: input.start,
+      p_notes: input.notes ?? null,
+    }),
+  ) as BookingJson;
+  changed();
+  return toBooking(row, row.athlete_ids);
 }
 
 /**
- * Cancel a session and return its credit. Athletes can only cancel outside
- * the minimum-notice window; Derrick (admin) can cancel anytime.
+ * Cancel a session and return its credit. Customers can only cancel outside
+ * the minimum-notice window; Derrick (admin) can cancel anytime. The
+ * database decides who is who from the sign-in, not from `opts.by`.
  */
 export async function cancelBooking(bookingId: string, opts: { by: "athlete" | "admin"; now?: Date }): Promise<void> {
-  const now = opts.now ?? new Date();
-  update((db) => {
-    const booking = db.bookings.find((b) => b.id === bookingId);
-    if (!booking || booking.status !== "confirmed") throw new DataError("NOT_FOUND", "Booking not found.");
-    const cutoff = Date.parse(booking.start) - db.settings.minNoticeHours * 3_600_000;
-    if (opts.by === "athlete" && now.getTime() > cutoff) {
-      throw new DataError(
-        "TOO_LATE",
-        `Sessions can be cancelled up to ${db.settings.minNoticeHours} hours before they start. Please contact Derrick.`,
-      );
-    }
-    booking.status = "cancelled";
-    const credit = db.credits.find((c) => c.id === booking.creditId);
-    if (credit) {
-      credit.status = "available";
-      credit.bookingId = null;
-    }
-  });
+  void opts;
+  must(await supabase().rpc("cancel_booking", { p_booking_id: bookingId }));
+  changed();
 }
 
 export type PurchaseSummary = {
@@ -429,6 +609,8 @@ export type BookingDetail = {
   location: Location | null;
   customer: Customer | null;
   athletes: Athlete[];
+  /** Sessions still unbooked on this booking's package (filled by getBooking). */
+  creditsRemaining?: number;
 };
 
 export type AccountSummary = {
@@ -440,76 +622,130 @@ export type AccountSummary = {
   past: BookingDetail[];
 };
 
-function detail(db: MockDb, b: Booking): BookingDetail {
+type BookingWithJoins = BookingRow & {
+  booking_athletes: { athlete_id: string; athletes: AthleteRow | null }[];
+  customers?: CustomerRow | null;
+};
+
+/**
+ * Everything the /account page shows. Returns null unless the visitor is
+ * signed in with this email (or is Derrick): the database hides other
+ * people's data.
+ */
+export async function getAccountByEmail(email: string, now = new Date()): Promise<AccountSummary | null> {
+  const db = supabase();
+  const cust = must(
+    await db.from("customers").select("*").eq("email", email.trim().toLowerCase()).maybeSingle(),
+  ) as CustomerRow | null;
+  if (!cust) return null;
+  const customer = toCustomer(cust);
+
+  const [athleteRows, purchaseRows, creditRows, bookingRows, packages, locations] = await Promise.all([
+    db.from("athletes").select("*").eq("customer_id", customer.id).order("created_at"),
+    db
+      .from("purchases")
+      .select("*, purchase_athletes(athlete_id)")
+      .eq("customer_id", customer.id)
+      .eq("status", "paid")
+      .order("created_at", { ascending: false }),
+    db.from("session_credits").select("*").eq("customer_id", customer.id),
+    db
+      .from("bookings")
+      .select("*, booking_athletes(athlete_id, athletes(*))")
+      .eq("customer_id", customer.id)
+      .neq("status", "cancelled")
+      .order("start_at"),
+    getAllPackages(),
+    getLocations({ includeInactive: true }),
+  ]);
+
+  const athletes = (must(athleteRows) as AthleteRow[]).map(toAthlete);
+  const credits = must(creditRows) as CreditRow[];
+  const locById = new Map(locations.map((l) => [l.id, l]));
+
+  const purchases: PurchaseSummary[] = (
+    must(purchaseRows) as (PurchaseRow & { purchase_athletes: { athlete_id: string }[] })[]
+  ).map((r) => {
+    const mine = credits.filter((c) => c.purchase_id === r.id);
+    return {
+      purchase: toPurchase(r, r.purchase_athletes.map((a) => a.athlete_id)),
+      package: packages.get(r.package_id) ?? null,
+      creditsTotal: mine.length,
+      creditsRemaining: mine.filter((c) => c.status === "available").length,
+    };
+  });
+
+  const details = (must(bookingRows) as BookingWithJoins[]).map(
+    (r): BookingDetail => ({
+      booking: toBooking(r, r.booking_athletes.map((a) => a.athlete_id)),
+      package: packages.get(r.package_id) ?? null,
+      location: locById.get(r.location_id) ?? null,
+      customer,
+      athletes: r.booking_athletes.flatMap((a) => (a.athletes ? [toAthlete(a.athletes)] : [])),
+    }),
+  );
+  const t = now.getTime();
+  const upcoming = details.filter((d) => Date.parse(d.booking.end) > t);
+  const past = details.filter((d) => Date.parse(d.booking.end) <= t).reverse();
+
   return {
-    booking: b,
-    package: PACKAGES.find((p) => p.id === b.packageId) ?? null,
-    location: db.locations.find((l) => l.id === b.locationId) ?? null,
-    customer: db.customers.find((c) => c.id === b.customerId) ?? null,
-    athletes: db.athletes.filter((a) => b.athleteIds.includes(a.id)),
+    customer,
+    athletes,
+    purchases,
+    creditsRemaining: purchases.reduce((n, p) => n + p.creditsRemaining, 0),
+    upcoming,
+    past,
   };
 }
 
-/**
- * Everything the /account page shows.
- * TODO: Supabase — use the signed-in user (Supabase Auth) instead of an
- * email lookup. This mock "sign in" is NOT secure.
- */
-export async function getAccountByEmail(email: string, now = new Date()): Promise<AccountSummary | null> {
-  const db = load();
-  const customer = db.customers.find((c) => c.email === email.trim().toLowerCase());
-  if (!customer) return null;
-
-  const purchases = db.purchases
-    .filter((p) => p.customerId === customer.id && p.status === "paid")
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((purchase) => {
-      const credits = db.credits.filter((c) => c.purchaseId === purchase.id);
-      return {
-        purchase,
-        package: PACKAGES.find((p) => p.id === purchase.packageId) ?? null,
-        creditsTotal: credits.length,
-        creditsRemaining: credits.filter((c) => c.status === "available").length,
-      };
-    });
-
-  const mine = db.bookings.filter((b) => b.customerId === customer.id && b.status !== "cancelled");
-  const t = now.getTime();
-  const upcoming = mine.filter((b) => Date.parse(b.end) > t).sort((a, b) => a.start.localeCompare(b.start));
-  const past = mine.filter((b) => Date.parse(b.end) <= t).sort((a, b) => b.start.localeCompare(a.start));
-
-  return structuredClone({
-    customer,
-    athletes: db.athletes.filter((a) => a.customerId === customer.id),
-    purchases,
-    creditsRemaining: purchases.reduce((n, p) => n + p.creditsRemaining, 0),
-    upcoming: upcoming.map((b) => detail(db, b)),
-    past: past.map((b) => detail(db, b)),
-  });
-}
-
-/** Bookings for the admin calendar, between two local dates (inclusive). */
+/** Bookings for the admin calendar, between two local dates (inclusive). Derrick only. */
 export async function getBookings(range: {
   fromDate: string;
   toDate: string;
   includeCancelled?: boolean;
 }): Promise<BookingDetail[]> {
-  const db = load();
-  const endExclusive = addDays(range.toDate, 1);
-  return structuredClone(
-    db.bookings
-      .filter((b) => range.includeCancelled || b.status !== "cancelled")
-      .filter((b) => {
-        const d = toLocalDate(new Date(b.start));
-        return d >= range.fromDate && d < endExclusive;
-      })
-      .sort((a, b) => a.start.localeCompare(b.start))
-      .map((b) => detail(db, b)),
-  );
+  const { from, to } = dayRange(range.fromDate, range.toDate);
+  let q = supabase()
+    .from("bookings")
+    .select("*, booking_athletes(athlete_id, athletes(*)), customers(*)")
+    .gte("start_at", from)
+    .lt("start_at", to);
+  if (!range.includeCancelled) q = q.neq("status", "cancelled");
+  const [rows, packages, locations] = await Promise.all([
+    q.order("start_at"),
+    getAllPackages(),
+    getLocations({ includeInactive: true }),
+  ]);
+  const locById = new Map(locations.map((l) => [l.id, l]));
+  return (must(rows) as BookingWithJoins[]).map((r) => ({
+    booking: toBooking(r, r.booking_athletes.map((a) => a.athlete_id)),
+    package: packages.get(r.package_id) ?? null,
+    location: locById.get(r.location_id) ?? null,
+    customer: r.customers ? toCustomer(r.customers) : null,
+    athletes: r.booking_athletes.flatMap((a) => (a.athletes ? [toAthlete(a.athletes)] : [])),
+  }));
 }
 
+/**
+ * One booking, for the confirmation page right after checkout. Works without
+ * signing in: the booking id is a long random code only the buyer has.
+ */
 export async function getBooking(id: string): Promise<BookingDetail | null> {
-  const db = load();
-  const b = db.bookings.find((x) => x.id === id);
-  return b ? structuredClone(detail(db, b)) : null;
+  if (!id) return null;
+  const res = must(await supabase().rpc("get_booking_confirmation", { p_booking_id: id })) as {
+    booking: BookingJson;
+    customer: CustomerRow;
+    athletes: AthleteRow[];
+    credits_remaining: number;
+  } | null;
+  if (!res) return null;
+  const [packages, location] = await Promise.all([getAllPackages(), getLocation(res.booking.location_id)]);
+  return {
+    booking: toBooking(res.booking, res.booking.athlete_ids),
+    package: packages.get(res.booking.package_id) ?? null,
+    location,
+    customer: toCustomer(res.customer),
+    athletes: res.athletes.map(toAthlete),
+    creditsRemaining: res.credits_remaining,
+  };
 }

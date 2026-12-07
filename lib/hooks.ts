@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { CHANGE_EVENT, STORAGE_KEY } from "@/lib/data";
+import { CHANGE_EVENT } from "@/lib/data";
 
 /**
- * A number that goes up whenever mock data changes, in this tab or another
- * one (e.g. Derrick edits availability in /admin while /book is open).
- * Use it as a dependency to reload data.
- * TODO: Supabase — swap for a Realtime subscription or simple refetch.
+ * A number that goes up when data may have changed: after a save on this
+ * page, and when the visitor comes back to the tab (someone may have changed
+ * things on another device meanwhile). Use it as a dependency to reload data.
  */
 let version = 0;
 const listeners = new Set<() => void>();
@@ -16,13 +15,13 @@ function subscribe(cb: () => void) {
   listeners.add(cb);
   if (listeners.size === 1) {
     window.addEventListener(CHANGE_EVENT, bump);
-    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisible);
   }
   return () => {
     listeners.delete(cb);
     if (listeners.size === 0) {
       window.removeEventListener(CHANGE_EVENT, bump);
-      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
     }
   };
 }
@@ -30,8 +29,8 @@ function bump() {
   version++;
   listeners.forEach((l) => l());
 }
-function onStorage(e: StorageEvent) {
-  if (e.key === STORAGE_KEY || e.key === null) bump();
+function onVisible() {
+  if (document.visibilityState === "visible") bump();
 }
 
 export function useDataVersion(): number {

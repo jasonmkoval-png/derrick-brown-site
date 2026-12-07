@@ -6,13 +6,21 @@ import { HowItWorks } from "@/components/home/HowItWorks";
 import { Locations } from "@/components/home/Locations";
 import { Packages } from "@/components/home/Packages";
 import { VirtualPrograms } from "@/components/home/VirtualPrograms";
+import { cacheLife } from "next/cache";
 import { getLocations, getPackages } from "@/lib/data";
 
+/**
+ * Packages and gyms from Supabase. Cached so the home page stays fast;
+ * changes Derrick makes in /admin show up here within a few minutes.
+ */
+async function getHomeData() {
+  "use cache";
+  cacheLife("minutes");
+  return Promise.all([getPackages(), getLocations()]);
+}
+
 export default async function HomePage() {
-  // Read through the data layer, so this follows Supabase later.
-  // Note: while data is mocked, gym edits made in /admin live only in that
-  // browser, so this page shows the starting gym list.
-  const [packages, locations] = await Promise.all([getPackages(), getLocations()]);
+  const [packages, locations] = await getHomeData();
 
   return (
     <>
