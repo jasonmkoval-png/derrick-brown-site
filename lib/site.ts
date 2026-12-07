@@ -4,7 +4,7 @@
 
 export const SITE = {
   name: "Coach Derrick",
-  tagline: "Repetition is the mother of skill",
+  tagline: "", // Footer line under the logo; leave empty to hide it.
   region: "Boise & Meridian, Idaho",
   description:
     "In-person basketball skills training in Boise and Meridian, Idaho. Footwork, shooting, ball handling and basketball IQ — built from the ground up.",

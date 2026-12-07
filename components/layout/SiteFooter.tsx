@@ -19,7 +19,7 @@ export function SiteFooter() {
           <p className="mt-6 max-w-xs text-sm leading-relaxed text-fg-muted">
             In-person basketball skills training in {SITE.region}.
           </p>
-          <p className="display mt-6 text-2xl">{SITE.tagline}</p>
+          {SITE.tagline && <p className="display mt-6 text-2xl">{SITE.tagline}</p>}
         </div>
 
         <nav aria-label="Footer">
