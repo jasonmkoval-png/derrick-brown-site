@@ -23,11 +23,6 @@ export type Testimonial = {
 };
 
 export const TESTIMONIALS: Testimonial[] = [
-  // Add real testimonials here.
-];
-
-/** Design preview only: shown in development when TESTIMONIALS is empty. */
-const SAMPLE_TESTIMONIALS: Testimonial[] = [
   { quote: "Coach Derrick mixed a dead-on knowledge of the finer points of the game with humor. My son came out of his first session with a renewed love for the game and has been practicing every day since . ...in anticipation of his next session. Stellar job!", name: "Drew", role: "Parent" },
   { quote: "I truly see Derrick as a humble, smart coach/trainer who really enjoys the game and loves teaching the game as well. He really just wants to see everyone he trains improve everyday and that is willing to push themselves to their limits and strive to become the best possible athlete they can be. If I had to choose any trainer/coach I would say Derrick is a perfect fit to helping athletes get to the next level.", name: "Celeste", role: "Athlete" },
   { quote: "Derrick is one of the most intelligent basketball minds I have ever worked with, and his ability to connect with athletes of all ages, backgrounds, and skill levels allows him to meet them where they are and tailor their development to their goals. Derrick is not a typical basketball trainer. His sessions are surgical and designed with intentionality. If you want to grow emotionally, mentally, and physically, held accountable to your goals, and become the person and player you need to be to accomplish them, there is no one better to trust with your development.", name: "Jason", role: "College Basketball Player" },
@@ -47,7 +42,11 @@ const SAMPLE_TESTIMONIALS: Testimonial[] = [
   { quote: "Great coach! My son always has fun with the workouts, and the improvement is amazing! Well worth the time and the small investment.", name: "Robbie", role: "Parent" },
   { quote: "Just had one session had some good mechanics to work on. Looking forward to next session.", name: "Kit", role: "Parent" },
   { quote: "Coach Derrick has helped our son make huge strides in his skill level and more importantly his confidence on the court.", name: "Anna", role: "Parent" },
+];
 
+/** Design preview only: shown in development when TESTIMONIALS is empty. */
+const SAMPLE_TESTIMONIALS: Testimonial[] = [
+  { quote: "Sample quote. Replace with a real testimonial.", name: "Sample name", role: "Sample role" },
 ];
 
 const isDev = process.env.NODE_ENV === "development";
