@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Alert, Field, Spinner, TextInput } from "@/components/ui/form";
-import { setAccountEmail, useAccountEmail } from "@/lib/account-session";
+import { sendSignInLink, useAccountEmail, useRememberedEmail } from "@/lib/account-session";
+import { signOut, useAuth } from "@/lib/auth";
 import {
   cancelBooking,
   DataError,
@@ -23,8 +24,9 @@ import { BookCreditFlow } from "./BookCreditFlow";
 
 export function AccountApp() {
   const isClient = useIsClient();
+  const { ready } = useAuth();
   const email = useAccountEmail();
-  if (!isClient) return <Loading />;
+  if (!isClient || !ready) return <Loading />;
   return email ? <Account email={email} /> : <SignIn />;
 }
 
@@ -38,46 +40,85 @@ function Loading({ label = "Loading your account…" }: { label?: string }) {
 
 // ---------------------------------------------------------------- sign in
 
+/** Message from Supabase when a sign-in link fails (e.g. expired), read from the URL. */
+function linkErrorFromUrl(): string | undefined {
+  const params = new URLSearchParams(window.location.hash.slice(1) || window.location.search.slice(1));
+  if (!params.get("error") && !params.get("error_description")) return undefined;
+  return "That sign-in link has expired or was already used. Enter your email to get a new one.";
+}
+
 function SignIn() {
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState<string>();
-  const submit = (e: FormEvent) => {
+  const remembered = useRememberedEmail();
+  const [email, setEmail] = useState(remembered ?? "");
+  const [error, setError] = useState<string | undefined>(linkErrorFromUrl);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Tidy the address bar after showing a failed-link message.
+  useEffect(() => {
+    if (window.location.hash.includes("error")) history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
       setError("Enter the email you used when booking, like name@example.com.");
       return;
     }
-    setAccountEmail(email);
+    setBusy(true);
+    setError(undefined);
+    try {
+      await sendSignInLink(email);
+      setSentTo(email.trim().toLowerCase());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
+
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_1fr]">
-      <form onSubmit={submit} noValidate className="border border-line bg-surface p-6 sm:p-8">
-        <h2 className="font-display text-3xl font-bold uppercase tracking-wide">Sign in</h2>
-        <p className="mt-2 text-fg-muted">See your remaining sessions and upcoming bookings.</p>
-        <Field id="acct-email" label="Email used at booking" error={error} className="mt-6">
-          {(a) => (
-            <TextInput
-              {...a}
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              value={email}
-              invalid={!!error}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setError(undefined);
-              }}
-            />
-          )}
-        </Field>
-        <Button type="submit" arrow className="mt-6 w-full sm:w-auto">
-          Continue
-        </Button>
-        {/* TODO: Supabase — send a one-time sign-in link/code instead. */}
-        <p className="mt-5 text-xs text-fg-subtle">
-          Test mode: there&rsquo;s no password or emailed link yet, and accounts are saved only in this browser.
-        </p>
-      </form>
+      {sentTo ? (
+        <div className="border border-line bg-surface p-6 sm:p-8">
+          <h2 className="font-display text-3xl font-bold uppercase tracking-wide">Check your email</h2>
+          <p className="mt-3 text-fg-muted">
+            We sent a sign-in link to <span className="font-semibold text-fg">{sentTo}</span>. Open it on the
+            device where you want to see your account. The link works once and expires after an hour.
+          </p>
+          <p className="mt-5 text-sm text-fg-subtle">Not there? Check your spam folder.</p>
+          <Button variant="secondary" size="sm" className="mt-6" onClick={() => setSentTo(null)}>
+            Use a different email
+          </Button>
+        </div>
+      ) : (
+        <form onSubmit={submit} noValidate className="border border-line bg-surface p-6 sm:p-8">
+          <h2 className="font-display text-3xl font-bold uppercase tracking-wide">Sign in</h2>
+          <p className="mt-2 text-fg-muted">
+            See your remaining sessions and upcoming bookings. We&rsquo;ll email you a link to sign in. No password
+            needed.
+          </p>
+          <Field id="acct-email" label="Email used at booking" error={error} className="mt-6">
+            {(a) => (
+              <TextInput
+                {...a}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={email}
+                invalid={!!error}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError(undefined);
+                }}
+              />
+            )}
+          </Field>
+          <Button type="submit" arrow className="mt-6 w-full sm:w-auto" disabled={busy}>
+            {busy ? "Sending…" : "Email me a sign-in link"}
+          </Button>
+        </form>
+      )}
       <div className="flex flex-col justify-center">
         <p className="eyebrow">New here?</p>
         <p className="display mt-4 text-4xl">Your account is created when you book.</p>
@@ -112,12 +153,12 @@ function Account({ email }: { email: string }) {
     return (
       <div className="max-w-xl">
         <Alert tone="info" title={`No bookings found for ${email}`}>
-          Check the spelling, or use the email you entered at checkout. In test mode, bookings are only saved in the
-          browser where they were made.
+          You&rsquo;re signed in, but there are no bookings under this email. If you booked with a different email,
+          sign out and sign in with that one.
         </Alert>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Button variant="secondary" onClick={() => setAccountEmail(null)}>
-            Try another email
+          <Button variant="secondary" onClick={() => void signOut()}>
+            Sign out
           </Button>
           <ButtonLink href="/book">Book a session</ButtonLink>
         </div>
@@ -144,7 +185,7 @@ function Account({ email }: { email: string }) {
         </div>
         <button
           type="button"
-          onClick={() => setAccountEmail(null)}
+          onClick={() => void signOut()}
           className="self-start text-xs font-semibold uppercase tracking-[0.14em] text-fg-subtle underline underline-offset-4 hover:text-fg-muted md:self-auto"
         >
           Sign out

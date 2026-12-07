@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BOOK_HREF, NAV_ITEMS, SITE } from "@/lib/site";
+import { AdminLink } from "./AdminLink";
 import { Logo } from "./Logo";
 
 /** Cached so the current year is read once per build, as Next 16 requires. */
@@ -65,14 +66,7 @@ export function SiteFooter() {
               </a>
             </li>
           </ul>
-          {/* TEMPORARY: shortcut for Derrick to review the dashboard during the preview.
-              Remove before launch (real admin sign-in isn't set up yet). */}
-          <Link
-            href="/admin"
-            className="mt-6 inline-flex h-9 items-center border border-line-strong px-4 text-sm font-medium text-fg transition-colors duration-150 hover:border-fg"
-          >
-            Enter as admin
-          </Link>
+          <AdminLink className="mt-6 inline-flex h-9 items-center border border-line-strong px-4 text-sm font-medium text-fg transition-colors duration-150 hover:border-fg" />
         </div>
       </div>
 

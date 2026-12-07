@@ -1,31 +1,35 @@
 # Coach Derrick — Training & Booking Site
 
-Next.js (App Router) + TypeScript + Tailwind CSS. Payments (Stripe) and the
-database (Supabase) are **not connected yet**: the site runs on mock data
-saved in the browser.
+Next.js (App Router) + TypeScript + Tailwind CSS. Data and sign-in run on
+**Supabase**, shared across every device. Payments (Stripe) are **not
+connected yet**: checkout is pretend and nothing is charged.
 
 ## Run it
 
 ```bash
 npm install        # first time only
 npm run dev        # http://localhost:3000
-npm test           # unit tests (availability, time zones, data layer)
+npm test           # unit tests (availability, time zones, validation)
 npm run build      # production build check
 ```
+
+Needs `.env.local` with the Supabase values (see Environment variables).
 
 ## Where things live
 
 | Path | What |
 | --- | --- |
-| `app/` | Pages: `/`, `/book`, `/book/confirmation`, `/account`, `/admin` |
+| `app/` | Pages: `/`, `/book`, `/book/confirmation`, `/account`, `/admin`, `/admin/sign-in` |
 | `components/` | UI building blocks (layout, home sections, buttons, cards) |
-| `data/packages.ts`, `data/locations.ts` | Packages and starting gym list |
 | `lib/types.ts` | Data types (match `supabase/schema.sql`) |
-| `lib/data/` | **The only data access layer.** Mock (localStorage) for now |
+| `lib/data/` | **The only data access layer.** Reads and writes Supabase |
+| `lib/supabase.ts` | The Supabase connection (publishable key only) |
+| `lib/auth.ts` | Who is signed in; admin email + password sign-in |
+| `lib/account-session.ts` | Customer sign-in by emailed link (magic link) |
 | `lib/availability.ts` | Open-slot rules: openings − blocks − bookings − notice |
 | `lib/time.ts` | America/Boise time zone helpers |
 | `public/programs/` | THE CODE (Virtual Programs). Static files, **do not edit** |
-| `supabase/schema.sql` | Draft database tables (not run) |
+| `supabase/schema.sql` | Database tables, starting data, security rules, booking functions |
 
 ## Virtual Programs (THE CODE)
 
@@ -34,78 +38,63 @@ Served unchanged from `public/programs/`. `/programs` redirects to
 (default `/programs/index.html`); set it in `.env.local` or on Vercel to point
 at another domain.
 
-## Trying it out (mock mode)
+## How it works
 
 - **Book:** `/book`. Payment is pretend: nothing is charged. Use an email
   starting with `decline@` (e.g. `decline@test.com`) to see a declined payment.
-- **Account:** `/account`. Enter the email you booked with to see remaining
-  sessions and book or cancel them.
-- **Admin:** `/admin`. Click "Enter as Derrick (dev only)". Change openings,
-  time off, gyms and booking rules; `/book` updates right away. Settings has
-  "Add 3 sample bookings" and "Reset all test data".
-- Everything is saved in your browser only (localStorage). Another browser or
-  device starts fresh.
+  Bookings are real rows in Supabase.
+- **Account:** `/account`. Customers get an emailed sign-in link and see only
+  their own sessions; they can book remaining sessions and cancel.
+- **Admin:** footer → "Enter as admin" → `/admin/sign-in`. Only Derrick's
+  account (`apttmh.db@gmail.com`, email + password) gets in. He changes
+  openings, time off, gyms and booking rules; `/book` follows right away and
+  the home page within a few minutes.
 
-## Connecting Supabase and Stripe later
+## Supabase
 
-Every place that changes is marked in the code. Search for `TODO: Supabase`
-and `TODO: Stripe`. The rest of the site (pages, booking steps, admin screens)
-only talks to `lib/data/index.ts` and `lib/payments.ts`, so those two files
-are where most of the work happens.
+### Security
 
-### 1. Environment variables
+The website uses only the **publishable** key. Everything is protected by
+Row Level Security in `supabase/schema.sql`:
 
-Copy `.env.example` to `.env.local` (and add the same values in Vercel →
-Project → Settings → Environment Variables). **Never commit real keys.**
+- Anyone: read packages, gyms, openings, settings; see busy times (no names);
+  book through `complete_checkout()`.
+- A signed-in customer: read their own customer, athletes, purchases,
+  credits and bookings; book and cancel through `book_with_credit()` and
+  `cancel_booking()`.
+- Derrick: everything. The admin is defined in one place, `public.is_admin()`
+  in `schema.sql`. To change the admin email, change it there **and** in
+  `ADMIN_EMAIL` in `lib/auth.ts`, then run `schema.sql` again.
+
+Never put the Supabase **secret** key in browser code or in a
+`NEXT_PUBLIC_` variable.
+
+### Setup (already done for this project)
+
+1. SQL Editor → New query → paste `supabase/schema.sql` → Run. Safe to run
+   again: it keeps existing data.
+2. Authentication → Users → Add user → Create new user: Derrick's email, a
+   password, **Auto Confirm User** checked.
+3. Authentication → URL Configuration: Site URL = the live address; Redirect
+   URLs include `http://localhost:3000/account` and `https://<live address>/account`.
+4. **Before real customers use `/account`:** Authentication → Emails → SMTP
+   Settings → set up a custom email sender (e.g. Resend). Supabase's built-in
+   sender only emails your own team, a few times an hour.
+
+### Environment variables
+
+Put these in `.env.local` (and in Vercel → Project → Settings → Environment
+Variables). **Never commit real keys.**
 
 | Variable | Where to get it | Secret? |
 | --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → Data API (Project URL) | No |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API Keys (`sb_publishable_…`) | No (safe in the browser) |
 | `NEXT_PUBLIC_SITE_URL` | Your live address, e.g. `https://coachderrick.com` | No |
-| `NEXT_PUBLIC_VIRTUAL_PROGRAMS_URL` | Leave blank to use `/programs/index.html` | No |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API | No |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API | No (safe in the browser *only* with Row Level Security on) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API | **Yes**, server only (used by the Stripe webhook) |
-| `STRIPE_SECRET_KEY` | Stripe → Developers → API keys | **Yes**, server only |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe → Developers → API keys | No |
-| `STRIPE_WEBHOOK_SECRET` | Stripe → Developers → Webhooks | **Yes**, server only |
+| `NEXT_PUBLIC_VIRTUAL_PROGRAMS_URL` | Optional; defaults to `/programs/index.html` | No |
 
-Use Stripe **test mode** keys until everything works end to end.
-
-### 2. Supabase (database and sign-in)
-
-1. Create a Supabase project. In the SQL editor, run `supabase/schema.sql`.
-   It creates the tables, plus a rule that stops two bookings from
-   overlapping in time (a double booking is impossible even if two parents
-   click at once).
-2. Load the starting data: the packages from `data/packages.ts` and the gyms
-   from `data/locations.ts`. Derrick then sets his real weekly openings in
-   `/admin`. The sample schedule in `lib/data/seed.ts` is only for testing.
-3. **Turn on Row Level Security** (see the note at the bottom of
-   `schema.sql`) before going live. Public visitors may read packages, active
-   gyms and openings. Parents may read only their own purchases and bookings.
-   Only Derrick may change openings, time off, gyms and settings.
-4. `npm install @supabase/supabase-js @supabase/ssr` and create a Supabase
-   client.
-5. In `lib/data/index.ts`, replace the body of each function with a
-   Supabase query. Keep the function names, inputs and return types the same,
-   and the pages won't need changes. Then delete `lib/data/store.ts`.
-   - `completeCheckout`, `bookWithCredit` and `cancelBooking` change several
-     rows together. Write each one as a database function (RPC) so it all
-     succeeds or all fails.
-   - Keep `lib/availability.ts` as is: it is pure logic with tests. Feed it
-     the rows from Supabase.
-   - Turn the database's overlap error into `DataError("SLOT_TAKEN")` so the
-     "that time was just taken" message still appears.
-6. **Sign-in:**
-   - `lib/account-session.ts` and the email box in
-     `components/account/AccountApp.tsx` become Supabase Auth (an emailed
-     sign-in link or code).
-   - `components/admin/AdminApp.tsx`'s "Enter as Derrick" button becomes a
-     real sign-in that checks an admin role on the server. Remove the DEV ONLY
-     banner in `app/admin/page.tsx` and the test-data panel in
-     `components/admin/SettingsTab.tsx`.
-7. `lib/hooks.ts` (`useDataVersion`) refreshes screens when data changes.
-   Swap it for a Supabase Realtime subscription or a simple refetch.
+Stripe will add `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and
+`STRIPE_WEBHOOK_SECRET` later (see below).
 
 ### 3. Stripe (payments)
 
@@ -123,8 +112,11 @@ Use Stripe **test mode** keys until everything works end to end.
    `{ status: "redirect", url }` result (`components/booking/ReviewStep.tsx`).
 4. Add a webhook route (`app/api/stripe/webhook/route.ts`) for
    `checkout.session.completed`. Verify the signature with
-   `STRIPE_WEBHOOK_SECRET`, then record the purchase and first booking with
-   the Supabase service-role key (the same job `completeCheckout` does now).
+   `STRIPE_WEBHOOK_SECRET`, then record the purchase and first booking by
+   calling `complete_checkout()` on the server with the Supabase **secret**
+   key (server-only env var, never `NEXT_PUBLIC_`). Then stop letting
+   visitors call `complete_checkout()` directly (revoke it from `anon` and
+   `authenticated` in `schema.sql`), so a booking only happens after payment.
    Save the Stripe session id in `purchases.stripe_checkout_session_id`; it is
    unique, so a webhook retried twice can't create two purchases.
 5. Update `components/booking/Confirmation.tsx` to look the booking up by
@@ -144,15 +136,16 @@ Use Stripe **test mode** keys until everything works end to end.
 
 1. Push the project to GitHub, then import it at vercel.com (it detects
    Next.js automatically).
-2. Add the environment variables from the table above.
+2. Add the environment variables from the table above, for Production,
+   Preview and Development, then redeploy.
 3. After you connect a domain, set `NEXT_PUBLIC_SITE_URL` to it so link
    previews, the sitemap and search engines use the right address.
 
 ## Before launch: items for Derrick
 
-Each is marked with a `TODO` comment in the code (the ones that aren't Supabase or Stripe):
+Most are marked with a `TODO` comment in the code:
 
-- Approve the Light, Standard and Elite descriptions (`data/packages.ts`).
+- Approve the Light, Standard and Elite descriptions (Supabase → Table Editor → `packages`).
 - Elite Package session length: the source says both 60 and 75 minutes.
 - Photos (hero, about, link preview) and a logo, if he has one.
 - Email, phone and Instagram (footer, "no times available" messages).

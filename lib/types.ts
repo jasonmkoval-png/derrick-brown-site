@@ -1,7 +1,6 @@
 /**
  * Shared data types. Each one is shaped like a Supabase table row
- * (see supabase/schema.sql), so swapping mock data for the database later
- * only changes lib/data/, not the UI.
+ * (see supabase/schema.sql); lib/data/ converts between the two.
  *
  * Conventions:
  * - Money is whole cents (18000 = $180) to avoid rounding errors.

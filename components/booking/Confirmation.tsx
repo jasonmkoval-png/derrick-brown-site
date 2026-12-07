@@ -82,12 +82,11 @@ function ConfirmationBody() {
       uid: `${booking.id}@coach-derrick`,
       start: booking.start,
       end: booking.end,
-      title: `Basketball training with Coach Derrick${pkg ? ` (${pkg.name})` : ""}`,
+      title: `Basketball training with Derrick Brown${pkg ? ` (${pkg.name})` : ""}`,
       location: location ? `${location.name}, ${fullAddress(location)}` : undefined,
       description: [
         athletes.length ? `Athlete${athletes.length > 1 ? "s" : ""}: ${athletes.map((a) => a.name).join(", ")}` : "",
         "Bring water, basketball shoes and your best effort.",
-        "Do Your Best, Forget the Rest.",
       ]
         .filter(Boolean)
         .join("\n"),
@@ -190,7 +189,7 @@ function ConfirmationBody() {
             <li>
               <p className="font-semibold">Come ready to work</p>
               <p className="mt-1 text-sm text-fg-muted">
-                Bring water, basketball shoes and a ball if you have one. Arrive a few minutes early to warm up.
+                Please arrive 10 minutes early for your session.
               </p>
             </li>
             <li>
@@ -204,7 +203,6 @@ function ConfirmationBody() {
               <p className="mt-1 text-sm text-fg-muted">Use THE CODE, Derrick&rsquo;s free virtual programs.</p>
             </li>
           </ol>
-          <p className="display mt-8 text-2xl text-primary">Do your best, forget the rest.</p>
         </aside>
       </div>
     </>

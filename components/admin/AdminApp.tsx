@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/form";
+import { isAdminUser, signOut, useAuth } from "@/lib/auth";
 import { useIsClient } from "@/lib/hooks";
 import { AvailabilityTab } from "./AvailabilityTab";
 import { CalendarTab } from "./CalendarTab";
@@ -19,71 +21,51 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-/*
- * MOCK "sign-in". This does NOT protect anything: anyone who opens /admin
- * can click through. It only exists so the page has the shape of a real
- * admin area.
- * TODO: Supabase — require Supabase Auth and an admin role (checked on the
- * server, e.g. in proxy.ts or the page), and block writes with Row Level
- * Security so only Derrick can change availability.
- */
-const SESSION_KEY = "coach-derrick:admin-dev-session";
-const sessionListeners = new Set<() => void>();
-const readSession = () => {
-  try {
-    return sessionStorage.getItem(SESSION_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-function setSession(on: boolean) {
-  try {
-    if (on) sessionStorage.setItem(SESSION_KEY, "1");
-    else sessionStorage.removeItem(SESSION_KEY);
-  } catch {}
-  sessionListeners.forEach((l) => l());
-}
-function useDevSession() {
-  return useSyncExternalStore(
-    (cb) => {
-      sessionListeners.add(cb);
-      return () => sessionListeners.delete(cb);
-    },
-    readSession,
-    () => false,
-  );
-}
-
 export function AdminApp() {
   const isClient = useIsClient();
-  const signedIn = useDevSession();
+  const router = useRouter();
+  const { ready, user } = useAuth();
 
-  if (!isClient) {
+  // Not signed in: go to the sign-in page.
+  useEffect(() => {
+    if (ready && !user) router.replace("/admin/sign-in");
+  }, [ready, user, router]);
+
+  if (!isClient || !ready || !user) {
     return (
       <div role="status" className="flex items-center gap-3 text-fg-muted">
         <Spinner /> Loading…
       </div>
     );
   }
-  if (!signedIn) return <DevGate />;
+  if (!isAdminUser(user)) return <NotAdmin email={user.email ?? ""} />;
   return <Dashboard />;
 }
 
-function DevGate() {
+/** Signed in, but not as Derrick (e.g. a customer's account). */
+function NotAdmin({ email }: { email: string }) {
+  const router = useRouter();
   return (
     <div className="max-w-lg border border-line bg-surface p-8">
-      <h2 className="font-display text-3xl font-bold uppercase tracking-wide">Admin sign-in</h2>
+      <h2 className="font-display text-3xl font-bold uppercase tracking-wide">No admin access</h2>
       <p className="mt-3 text-fg-muted">
-        Real sign-in isn&rsquo;t connected yet. In this development preview, anyone can open the dashboard.
+        You&rsquo;re signed in as {email}, which isn&rsquo;t the admin account.
       </p>
-      <Button className="mt-8" arrow onClick={() => setSession(true)}>
-        Enter as Derrick (dev only)
+      <Button
+        className="mt-8"
+        onClick={async () => {
+          await signOut();
+          router.replace("/admin/sign-in");
+        }}
+      >
+        Sign out
       </Button>
     </div>
   );
 }
 
 function Dashboard() {
+  const router = useRouter();
   const [tab, setTab] = useState<TabId>("calendar");
   const active = TABS.find((t) => t.id === tab)!;
 
@@ -138,10 +120,13 @@ function Dashboard() {
         </div>
         <button
           type="button"
-          onClick={() => setSession(false)}
+          onClick={async () => {
+            await signOut();
+            router.replace("/");
+          }}
           className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-fg-subtle underline underline-offset-4 hover:text-fg-muted"
         >
-          Leave admin
+          Sign out
         </button>
       </div>
 

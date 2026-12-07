@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { Alert, Spinner } from "@/components/ui/form";
 import { getLocations, getPackages } from "@/lib/data";
-import { setAccountEmail } from "@/lib/account-session";
+import { rememberEmail } from "@/lib/account-session";
 import { useAsync, useDataVersion, useIsClient } from "@/lib/hooks";
 import { DetailsStep } from "./DetailsStep";
 import { OrderSummary } from "./OrderSummary";
@@ -156,8 +156,8 @@ function Flow() {
               onEdit={go}
               onBack={() => go("details")}
               onPaid={(bookingId) => {
-                // Mock sign-in: /account opens for this email straight away.
-                setAccountEmail(draft.details.email);
+                // Pre-fill this email on the /account sign-in form.
+                rememberEmail(draft.details.email);
                 clearDraft();
                 dispatch({ type: "reset" });
                 router.push(`/book/confirmation?booking=${encodeURIComponent(bookingId)}`);

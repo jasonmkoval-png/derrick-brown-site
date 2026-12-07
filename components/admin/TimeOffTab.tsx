@@ -176,7 +176,7 @@ function BlockForm({ locations }: { locations: Location[] }) {
               {...a}
               value={reason}
               maxLength={80}
-              placeholder="e.g. Tournament"
+              placeholder="e.g. Travel"
               onChange={(e) => setReason(e.target.value)}
             />
           )}
