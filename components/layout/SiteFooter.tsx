@@ -51,17 +51,47 @@ export function SiteFooter() {
           </ul>
         </nav>
 
-        <div>
+        <div id="contact">
           <h2 className="text-sm text-fg-subtle">Contact</h2>
-          {/* TODO: Derrick's email/phone/Instagram */}
-          <p className="mt-4 text-sm text-fg-muted">Email, phone and Instagram coming soon</p>
+          <ul className="mt-4 space-y-3 text-sm">
+            <li>
+              <a href="tel:+19255483582" className={linkClass}>
+                (925) 548-3582
+              </a>
+            </li>
+            <li>
+              <a href="mailto:apttmh.db@gmail.com" className={`${linkClass} break-all`}>
+                apttmh.db@gmail.com
+              </a>
+            </li>
+          </ul>
+          {/* TEMPORARY: shortcut for Derrick to review the dashboard during the preview.
+              Remove before launch (real admin sign-in isn't set up yet). */}
+          <Link
+            href="/admin"
+            className="mt-6 inline-flex h-9 items-center border border-line-strong px-4 text-sm font-medium text-fg transition-colors duration-150 hover:border-fg"
+          >
+            Enter as admin
+          </Link>
         </div>
       </div>
 
       <div className="border-t border-line">
         <div className="container-site flex flex-col gap-2 py-6 text-xs text-fg-subtle sm:flex-row sm:items-center sm:justify-between">
-          <p>© <CopyrightYear /> Coach Derrick. All rights reserved.</p>
-          <p>Boise · Meridian · Idaho</p>
+          <p>
+            © <CopyrightYear /> Derrick Brown. All rights reserved.
+            <span className="mx-2" aria-hidden="true">·</span>
+            Site by{" "}
+            <a
+              href="https://github.com/jasonmkoval-png"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-line-strong underline-offset-4 transition-colors duration-150 hover:text-fg"
+            >
+              Jason Koval
+            </a>
+          </p>
+          <p>Boise · Meridian · Kuna · Idaho</p>
         </div>
       </div>
     </footer>

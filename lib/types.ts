@@ -28,6 +28,8 @@ export type Package = {
   highlight?: boolean;
   /** Short line under the description, e.g. "Small-group training". */
   note?: string;
+  /** Small tag next to the per-session price, e.g. "Best value". */
+  valueTag?: string;
   active: boolean;
   sortOrder: number;
 };

@@ -29,12 +29,17 @@ export function PackageCard({ pkg }: { pkg: Package }) {
         {pkg.name}
       </h3>
 
-      <div className="mt-6 flex items-baseline gap-3">
+      <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <p className="font-display text-6xl font-semibold leading-none tabular-nums">
           {formatPrice(pkg.priceCents)}
         </p>
         {perSession && (
           <p className="text-sm text-fg-muted">{perSession}</p>
+        )}
+        {pkg.valueTag && (
+          <span className="inline-flex -translate-y-px items-center border border-line-strong px-2 py-0.5 text-[0.6875rem] font-medium uppercase leading-4 tracking-[0.08em] text-fg">
+            {pkg.valueTag}
+          </span>
         )}
       </div>
       <p className="mt-2 text-xs text-fg-subtle">+ applicable fees</p>

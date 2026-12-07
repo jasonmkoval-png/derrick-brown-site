@@ -8,10 +8,10 @@ export function Logo({ onClick }: { onClick?: () => void }) {
         aria-hidden="true"
         className="grid h-8 w-8 place-items-center bg-fg font-display text-base font-semibold leading-none text-canvas"
       >
-        CD
+        DB
       </span>
       <span className="display text-xl leading-none tracking-[0.02em]">
-        Coach Derrick
+        Derrick Brown Training
         <span className="sr-only"> home</span>
       </span>
     </Link>

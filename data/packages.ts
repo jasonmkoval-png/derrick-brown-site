@@ -14,8 +14,8 @@ export const PACKAGES: Package[] = [
     id: "assessment",
     name: "Assessment & Evaluation",
     description:
-      "45 minutes of shooting, ball handling, footwork, and agility drills to assess the athlete's current skills, with specific feedback and guidance.",
-    note: "Best starting point for new athletes",
+      "45 minutes of skill work to assess the athlete's current skills, with specific feedback and guidance.",
+    note: "Best starting point for new and younger athletes",
     athletesMin: 1,
     athletesMax: 1,
     sessions: 1,
@@ -28,7 +28,7 @@ export const PACKAGES: Package[] = [
     id: "light",
     name: "Light Package",
     description:
-      "Five one-on-one sessions to build a solid base and sharpen the skills that matter most right now.",
+      "Five one-on-one sessions. Develop foundational skills and build a strong base for the future.",
     athletesMin: 1,
     athletesMax: 1,
     sessions: 5,
@@ -43,7 +43,7 @@ export const PACKAGES: Package[] = [
     id: "standard",
     name: "Standard Package",
     description:
-      "Ten one-on-one sessions for steady, structured development across footwork, shooting, ball handling and IQ.",
+      "Ten one-on-one sessions. Build on a strong foundation and develop the skills that will take you to the next level.",
     athletesMin: 1,
     athletesMax: 1,
     sessions: 10,
@@ -56,7 +56,7 @@ export const PACKAGES: Package[] = [
     id: "elite",
     name: "Elite Package",
     description:
-      "Twelve sessions for up to four athletes training together. Train with teammates or friends and share the work.",
+      "Twelve sessions for up to four athletes training together. Train with others and commit to long-term development.",
     note: "Small-group training",
     athletesMin: 1,
     athletesMax: 4,
@@ -66,6 +66,7 @@ export const PACKAGES: Package[] = [
     sessionMinutes: 75,
     // Note: $350 / 12 = $29.17 per session; the site displays "$29/ea" as given.
     priceCents: 350_00,
+    valueTag: "Best value",
     active: true,
     sortOrder: 4,
   },

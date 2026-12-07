@@ -29,7 +29,7 @@ export function VirtualPrograms() {
               <li className="px-1 text-sm text-fg-subtle">+ more in development</li>
             </ul>
             <ButtonLink href={VIRTUAL_PROGRAMS_URL} external size="lg" arrow className="mt-8 w-full sm:w-auto">
-              Explore virtual programs
+              Explore virtual programs *IN PROGRESS*
             </ButtonLink>
           </div>
         </div>

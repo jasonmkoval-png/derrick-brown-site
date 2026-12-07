@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { BOOK_HREF, NAV_ITEMS, type NavItem } from "@/lib/site";
 import { ButtonLink } from "@/components/ui/Button";
 import { Logo } from "./Logo";
@@ -16,6 +16,27 @@ function NavLink({
   className: string;
   onClick?: () => void;
 }) {
+  const pathname = usePathname();
+
+  // Section links like "/#about": when we're already on the home page, scroll
+  // to the section ourselves. Next's router can skip the scroll here (for
+  // example when the URL already ends in that #hash), so this makes every
+  // click land on the section. From other pages, the normal link takes over.
+  const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.();
+    const [path, hash] = item.href.split("#");
+    if (!hash || (path || "/") !== pathname) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    const target = document.getElementById(hash);
+    if (!target) return;
+    e.preventDefault();
+    window.history.pushState(null, "", `#${hash}`);
+    // Wait two frames so a closing mobile menu can unlock page scrolling first.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => target.scrollIntoView({ behavior: "smooth", block: "start" })),
+    );
+  };
+
   // THE CODE is a separate static site: use a plain <a> so the browser
   // does a full page load instead of client-side routing.
   if (item.external) {
@@ -26,7 +47,7 @@ function NavLink({
     );
   }
   return (
-    <Link href={item.href} className={className} onClick={onClick}>
+    <Link href={item.href} className={className} onClick={(e) => handleClick(e)}>
       {item.label}
     </Link>
   );

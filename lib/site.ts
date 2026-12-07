@@ -4,7 +4,7 @@
 
 export const SITE = {
   name: "Coach Derrick",
-  tagline: "Do your best, forget the rest",
+  tagline: "Repetition is the mother of skill",
   region: "Boise & Meridian, Idaho",
   description:
     "In-person basketball skills training in Boise and Meridian, Idaho. Footwork, shooting, ball handling and basketball IQ — built from the ground up.",
@@ -37,9 +37,18 @@ export type NavItem = {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "About", href: "/#about" },
+  { label: "Approach", href: "/#approach" },
   { label: "Packages", href: "/#packages" },
   { label: "Locations", href: "/#locations" },
-  { label: "Virtual Programs", href: VIRTUAL_PROGRAMS_URL, external: true },
+  { label: "Sign In", href: "/account" },
+  { label: "Virtual Programs (Coming Soon)", href: VIRTUAL_PROGRAMS_URL, external: true },
 ];
 
 export const BOOK_HREF = "/book";
+
+/**
+ * Where the "Contact" button goes. For now it scrolls to the Contact block in
+ * the footer. Once Derrick picks how he wants to be reached, swap it, e.g.
+ * "mailto:derrick@example.com" or "tel:+12085551234".
+ */
+export const CONTACT_HREF = "#contact";

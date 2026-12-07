@@ -24,7 +24,7 @@ export function HowItWorks() {
       <SectionHeading
         id="how-h"
         eyebrow="How it works"
-        title="Three steps to the gym"
+        title="Three steps"
       />
       <ol className="mt-12 grid gap-12 md:grid-cols-3 md:gap-8">
         {STEPS.map((s, i) => (

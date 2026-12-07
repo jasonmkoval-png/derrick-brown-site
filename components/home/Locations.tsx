@@ -9,7 +9,7 @@ export function Locations({ locations }: { locations: Location[] }) {
         id="locations-h"
         eyebrow="Locations"
         title="Where we train"
-        intro="Sessions run at gyms across Boise and Meridian. Choose the one that works for you when you book."
+        intro="Sessions run at gyms across Boise, Meridian, and Kuna. Choose the one that works for you when you book."
       />
       <ul className="mt-12 grid gap-4 md:grid-cols-3">
         {locations.map((loc, i) => (

@@ -1,4 +1,6 @@
+import Image from "next/image";
 import { Section } from "@/components/ui/primitives";
+import coachingPhoto from "@/public/images/derrick-coaching.jpg";
 
 /*
  * ACCURACY RULES — read before editing this copy:
@@ -11,25 +13,39 @@ import { Section } from "@/components/ui/primitives";
  */
 
 const FACTS = [
-  { label: "Personal training", value: "10 years" },
-  { label: "High school coaching", value: "JV & Varsity · Boys & Girls" },
-  { label: "Athletic background", value: "Former Division I athlete" },
+  { label: "Personal training & development", value: "10 years" },
+  { label: "High school & AAU coaching for Hoop Dreams, Ignite, and Soldiers", value: "JV & Varsity · Boys & Girls" },
+  { label: "High-level athletic background", value: "Former Division I athlete" },
 ];
 
 export function About() {
   return (
     <Section id="about" tone="alt" labelledBy="about-h">
       <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
-        {/* TODO: a portrait or coaching shot of Derrick (4:5) can fill this panel. */}
-        <div className="on-dark flex flex-col justify-between gap-16 p-8 sm:p-10 lg:aspect-[4/5]">
-          <div className="flex items-baseline justify-between">
+        {/* Photo panel: coaching shot of Derrick, tinted so the text stays readable. */}
+        <div className="on-dark relative isolate flex min-h-[34rem] flex-col justify-between gap-16 overflow-hidden p-8 sm:p-10 lg:aspect-[4/5] lg:min-h-0">
+          <Image
+            src={coachingPhoto}
+            alt="Coach Derrick training an athlete"
+            fill
+            placeholder="blur"
+            sizes="(min-width: 1024px) 42vw, 100vw"
+            className="-z-20 object-cover object-[45%_55%]"
+          />
+          {/* Tint: darkens the whole photo, a little more at the top and bottom where the text sits. */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-gradient-to-b from-black/70 via-black/40 to-black/75"
+          />
+
+          <div className="flex items-baseline justify-between rounded-sm bg-neutral-900/70 px-5 py-4 backdrop-blur-sm">
             <p className="display text-3xl">Coach Derrick</p>
-            <p className="text-sm text-fg-subtle">Boise, ID</p>
+            <p className="text-sm text-fg-muted">Boise, ID</p>
           </div>
-          <dl className="divide-y divide-line border-y border-line">
+          <dl className="divide-y divide-line rounded-sm bg-neutral-900/70 px-5 backdrop-blur-sm">
             {FACTS.map((f, i) => (
               <div key={f.label} className="grid grid-cols-[2rem_1fr] gap-x-4 py-5">
-                <span aria-hidden="true" className="num row-span-2 pt-1 text-xs text-fg-subtle">
+                <span aria-hidden="true" className="num row-span-2 pt-1 text-xs text-fg-muted">
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <dd className="font-display text-2xl font-semibold uppercase leading-tight">{f.value}</dd>
@@ -65,7 +81,7 @@ export function About() {
                 Derrick earned a Division I athletic scholarship to Cal Poly, San Luis Obispo, and made
                 two starts as a freshman in the NCAA tournament before injuries cut his playing career
                 short. That experience gives him a firsthand understanding of what it takes to compete
-                at a high level — and a lifelong passion for basketball that now drives his career.
+                and execute at a high level.
               </p>
             </article>
           </div>

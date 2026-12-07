@@ -1,9 +1,9 @@
 import type { Package, SkillLevel } from "./types";
 
 export const SKILL_LEVELS: { value: SkillLevel; label: string }[] = [
-  { value: "beginner", label: "Beginner — learning the basics" },
+  { value: "beginner", label: "Beginner — learning the fundamentals" },
   { value: "intermediate", label: "Intermediate — plays on a team" },
-  { value: "advanced", label: "Advanced — competitive / varsity level" },
+  { value: "advanced", label: "Advanced — competitive / varsity level or higher" },
 ];
 
 export type AthleteDraft = { name: string; age: string; skillLevel: SkillLevel | "" };
