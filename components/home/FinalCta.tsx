@@ -15,7 +15,7 @@ export function FinalCta() {
       className="on-dark py-16 sm:py-20"
     >
       <div className="container-site text-center">
-        <p className="eyebrow justify-center">Your next rep starts here</p>
+        <p className="eyebrow justify-center">The next step in your journey starts here</p>
         {QUOTE && (
           <h2 id="cta-h" className="display mx-auto mt-6 max-w-4xl text-5xl sm:text-7xl lg:text-8xl">
             {QUOTE}
