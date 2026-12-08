@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { Alert, Spinner } from "@/components/ui/form";
 import { getLocations, getPackages } from "@/lib/data";
@@ -9,7 +9,7 @@ import { useAsync, useDataVersion, useIsClient } from "@/lib/hooks";
 import { DetailsStep } from "./DetailsStep";
 import { OrderSummary } from "./OrderSummary";
 import { ReviewStep } from "./ReviewStep";
-import { canOpen, clearDraft, initialDraft, loadDraft, reducer, saveDraft, STEPS, type StepId } from "./state";
+import { canOpen, initialDraft, loadDraft, reducer, saveDraft, STEPS, type StepId } from "./state";
 import { Stepper } from "./Stepper";
 import { LocationStep, PackageStep } from "./steps";
 import { TimeStep } from "./TimeStep";
@@ -29,7 +29,6 @@ export function BookingFlow() {
 }
 
 function Flow() {
-  const router = useRouter();
   const params = useSearchParams();
   const paramPackage = params.get("package");
 
@@ -155,12 +154,11 @@ function Flow() {
               details={draft.details}
               onEdit={go}
               onBack={() => go("details")}
-              onPaid={(bookingId) => {
-                // Pre-fill this email on the /account sign-in form.
+              onLeaveForPayment={() => {
+                // Pre-fill this email on the /account sign-in form. The draft is
+                // kept, so "Try again" after cancelling on Stripe restores it; the
+                // confirmation page clears it once paid.
                 rememberEmail(draft.details.email);
-                clearDraft();
-                dispatch({ type: "reset" });
-                router.push(`/book/confirmation?booking=${encodeURIComponent(bookingId)}`);
               }}
             />
           )}

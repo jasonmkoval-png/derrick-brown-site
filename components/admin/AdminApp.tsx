@@ -9,11 +9,13 @@ import { useIsClient } from "@/lib/hooks";
 import { AvailabilityTab } from "./AvailabilityTab";
 import { CalendarTab } from "./CalendarTab";
 import { LocationsTab } from "./LocationsTab";
+import { PaymentsTab } from "./PaymentsTab";
 import { SettingsTab } from "./SettingsTab";
 import { TimeOffTab } from "./TimeOffTab";
 
 const TABS = [
   { id: "calendar", label: "Calendar", Component: CalendarTab },
+  { id: "payments", label: "Payments", Component: PaymentsTab },
   { id: "availability", label: "Availability", Component: AvailabilityTab },
   { id: "time-off", label: "Time off", Component: TimeOffTab },
   { id: "locations", label: "Locations", Component: LocationsTab },

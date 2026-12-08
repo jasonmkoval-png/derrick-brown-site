@@ -17,7 +17,8 @@ type Props = {
   slot: Slot;
   details: DetailsDraft;
   onEdit: (step: StepId) => void;
-  onPaid: (bookingId: string) => void;
+  /** Called just before the browser leaves for Stripe's payment page. */
+  onLeaveForPayment: () => void;
   onBack: () => void;
 };
 
@@ -42,7 +43,7 @@ function Block({ title, step, onEdit, children }: { title: string; step: StepId;
 const skillLabel = (v: string) => SKILL_LEVELS.find((s) => s.value === v)?.label.split(" — ")[0] ?? v;
 
 export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewStep(
-  { pkg, location, slot, details, onEdit, onPaid, onBack },
+  { pkg, location, slot, details, onEdit, onLeaveForPayment, onBack },
   ref,
 ) {
   const [paying, setPaying] = useState(false);
@@ -70,12 +71,9 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
       notes: details.notes,
     });
 
-    if (result.status === "paid") {
-      onPaid(result.bookingId);
-      return;
-    }
     if (result.status === "redirect") {
-      // TODO: Stripe Checkout — the browser goes to Stripe's hosted page.
+      // The slot is held; go to Stripe's secure payment page.
+      onLeaveForPayment();
       window.location.assign(result.url);
       return;
     }
@@ -89,7 +87,7 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
       {failure && (
         <div ref={errorRef} tabIndex={-1} className="mb-8 focus:outline-none">
           <Alert
-            title={failure.code === "SLOT_TAKEN" ? "That time is no longer available" : failure.code === "DECLINED" ? "Payment declined" : "Payment didn't go through"}
+            title={failure.code === "SLOT_TAKEN" ? "That time is no longer available" : "Payment didn't start"}
           >
             <p>{failure.message}</p>
             {failure.code === "SLOT_TAKEN" && (
@@ -169,7 +167,7 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
         <Button size="lg" onClick={pay} disabled={paying} aria-describedby="pay-note">
           {paying ? (
             <>
-              <Spinner /> Processing…
+              <Spinner /> Opening secure checkout…
             </>
           ) : (
             <>Pay {formatPrice(pkg.priceCents)} + fees</>
@@ -177,11 +175,10 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
         </Button>
       </div>
       <p id="pay-note" className="mt-4 text-xs text-fg-subtle sm:text-right">
-        {/* TODO: Stripe Checkout — replace this note once real payments are live. */}
-        Test mode: no card is charged. Payments will be handled securely by Stripe.
+        You&rsquo;ll pay on Stripe&rsquo;s secure checkout page. Your time is held for 30 minutes while you pay.
       </p>
       <p className="sr-only" role="status" aria-live="polite">
-        {paying ? "Processing payment" : ""}
+        {paying ? "Opening secure checkout" : ""}
       </p>
     </StepShell>
   );

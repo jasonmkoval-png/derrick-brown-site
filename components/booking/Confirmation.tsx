@@ -9,6 +9,7 @@ import { directionsUrl, fullAddress, sessionsLabel } from "@/lib/format";
 import { useAsync, useIsClient } from "@/lib/hooks";
 import { downloadIcs } from "@/lib/ics";
 import { formatLongDate, formatTimeRange } from "@/lib/time";
+import { clearDraft } from "./state";
 
 function Heading({ eyebrow, children }: { eyebrow: string; children: ReactNode }) {
   return (
@@ -31,18 +32,118 @@ export function Confirmation() {
   );
 }
 
-function Loading() {
+function Loading({ text = "Loading your booking…" }: { text?: string }) {
   return (
     <div role="status" className="flex items-center gap-3 border border-line bg-surface p-8 text-fg-muted">
-      <Spinner /> Loading your booking…
+      <Spinner /> {text}
     </div>
   );
 }
 
 function ConfirmationBody() {
-  // TODO: Stripe Checkout — Stripe will redirect here with ?session_id=…;
-  // look the booking up by that id on the server instead.
-  const id = useSearchParams().get("booking") ?? "";
+  const params = useSearchParams();
+  const sessionId = params.get("session_id");
+  // Stripe sends the customer here with ?session_id=cs_… after paying.
+  if (sessionId) return <AfterStripe sessionId={sessionId} />;
+  return <BookingDetails id={params.get("booking") ?? ""} />;
+}
+
+type CheckoutState =
+  | { state: "paid"; bookingId: string | null; slotLost: boolean }
+  | { state: "pending" }
+  | { state: "released" }
+  | { state: "not_found" };
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Right after paying. Stripe's message to our server (the webhook) usually
+ * arrives within seconds; until then the server asks Stripe directly. Check
+ * every 2 seconds for up to about 30 seconds.
+ */
+function AfterStripe({ sessionId }: { sessionId: string }) {
+  const result = useAsync(async (): Promise<CheckoutState> => {
+    for (let i = 0; i < 15; i++) {
+      try {
+        const res = await fetch(`/api/checkout/status?session_id=${encodeURIComponent(sessionId)}`, { cache: "no-store" });
+        const s = (await res.json()) as CheckoutState;
+        if (s.state === "paid") {
+          clearDraft(); // the booking form starts fresh next time
+          return s;
+        }
+        if (s.state === "released" || s.state === "not_found") return s;
+      } catch {
+        // Network blip: try again.
+      }
+      await wait(2000);
+    }
+    return { state: "pending" };
+  }, [sessionId]);
+
+  const s = result.data;
+  if (!s)
+    return (
+      <>
+        <Heading eyebrow="Booking">Finishing up</Heading>
+        <Loading text="Confirming your payment… this takes a few seconds." />
+      </>
+    );
+
+  if (s.state === "paid" && s.bookingId && !s.slotLost) return <BookingDetails id={s.bookingId} />;
+
+  if (s.state === "paid") {
+    return (
+      <div className="max-w-xl">
+        <Heading eyebrow="Payment received">Thank you</Heading>
+        <Alert tone="info" title="Your payment went through, but that time was taken">
+          The time you picked was held for 30 minutes and was booked by someone else before your payment arrived.
+          Your full package is saved in your account: sign in to choose a new time for your first session. Derrick
+          will also reach out to help.
+        </Alert>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <ButtonLink href="/account">Book from my account</ButtonLink>
+        </div>
+      </div>
+    );
+  }
+
+  if (s.state === "released") {
+    return (
+      <div className="max-w-xl">
+        <Heading eyebrow="Booking">Not booked</Heading>
+        <Alert tone="info" title="This payment page expired">
+          The payment wasn&rsquo;t completed in time, so nothing was charged and the time was released. You can book
+          again below.
+        </Alert>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <ButtonLink href="/book">Book a session</ButtonLink>
+        </div>
+      </div>
+    );
+  }
+
+  if (s.state === "pending") {
+    return (
+      <div className="max-w-xl">
+        <Heading eyebrow="Booking">Almost there</Heading>
+        <Alert tone="info" title="Your payment is still being processed">
+          This can take a minute. Your time stays held while it finishes. Refresh this page in a moment, or check your
+          account.
+        </Alert>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Button onClick={() => window.location.reload()}>Refresh</Button>
+          <ButtonLink href="/account" variant="secondary">
+            My account
+          </ButtonLink>
+        </div>
+      </div>
+    );
+  }
+
+  return <BookingDetails id="" />;
+}
+
+function BookingDetails({ id }: { id: string }) {
   const state = useAsync(async () => {
     const detail = await getBooking(id);
     return { detail, remaining: detail?.creditsRemaining ?? 0 };

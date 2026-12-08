@@ -119,7 +119,8 @@ export type Athlete = {
   createdAt: string;
 };
 
-export type PurchaseStatus = "pending" | "paid" | "refunded";
+/** pending = waiting for Stripe; expired = never paid (slot released). */
+export type PurchaseStatus = "pending" | "paid" | "expired" | "refunded";
 
 /** A package bought by a customer. */
 export type Purchase = {
@@ -130,7 +131,7 @@ export type Purchase = {
   athleteIds: string[];
   amountCents: number;
   status: PurchaseStatus;
-  /** TODO: Stripe Checkout — set from the Stripe session once connected. */
+  /** Stripe Checkout Session id (cs_…). */
   stripeCheckoutSessionId?: string;
   createdAt: string;
 };
@@ -147,19 +148,28 @@ export type SessionCredit = {
   bookingId: string | null;
 };
 
-export type BookingStatus = "confirmed" | "cancelled" | "completed";
+/** pending = slot held while the customer pays on Stripe. */
+export type BookingStatus = "pending" | "confirmed" | "cancelled" | "completed";
 
 export type Booking = {
   id: string;
   customerId: string;
   purchaseId: string;
-  creditId: string;
+  /** Null until paid (a pending booking has no session credit yet). */
+  creditId: string | null;
   packageId: string;
   locationId: string;
   athleteIds: string[];
   start: string; // ISO instant
   end: string; // ISO instant
   status: BookingStatus;
+  /** While pending: when the hold on this time runs out (ISO instant). */
+  holdExpiresAt?: string;
   notes?: string;
   createdAt: string;
 };
+
+/** A pending booking whose hold ran out no longer counts (the slot is free). */
+export function isExpiredHold(b: Pick<Booking, "status" | "holdExpiresAt">, now = Date.now()): boolean {
+  return b.status === "pending" && !!b.holdExpiresAt && Date.parse(b.holdExpiresAt) <= now;
+}

@@ -30,6 +30,7 @@ import type {
   Slot,
   Weekday,
 } from "@/lib/types";
+import { isExpiredHold } from "@/lib/types";
 
 /** Fired on window after a change, so open screens reload their data. */
 export const CHANGE_EVENT = "coach-derrick:data-changed";
@@ -223,12 +224,13 @@ type BookingRow = {
   id: string;
   customer_id: string;
   purchase_id: string;
-  credit_id: string;
+  credit_id: string | null;
   package_id: string;
   location_id: string;
   start_at: string;
   end_at: string;
   status: Booking["status"];
+  hold_expires_at?: string | null;
   notes: string | null;
   created_at: string;
 };
@@ -243,6 +245,7 @@ const toBooking = (r: BookingRow, athleteIds: string[]): Booking => ({
   start: iso(r.start_at),
   end: iso(r.end_at),
   status: r.status,
+  holdExpiresAt: r.hold_expires_at ? iso(r.hold_expires_at) : undefined,
   notes: r.notes ?? undefined,
   createdAt: iso(r.created_at),
 });
@@ -476,6 +479,7 @@ export async function getAvailableSlots(req: SlotRequest): Promise<Slot[]> {
 
 export type AthleteInput = { name: string; age: number; skillLevel: SkillLevel };
 
+/** What the booking form sends when the customer clicks Pay (no price: the server looks it up). */
 export type CheckoutInput = {
   packageId: string;
   locationId: string;
@@ -484,80 +488,12 @@ export type CheckoutInput = {
   customer: { name: string; email: string; phone: string };
   athletes: AthleteInput[];
   notes?: string;
-  /** TODO: Stripe Checkout — the paid Stripe session id, once connected. */
-  stripeCheckoutSessionId?: string;
-  /** Not used: the database checks against its own clock. */
-  now?: Date;
 };
 
-export type CheckoutResult = {
-  customer: Customer;
-  athletes: Athlete[];
-  purchase: Purchase;
-  credits: SessionCredit[];
-  booking: Booking;
-};
+// Checkout itself runs on the server: see lib/payments.ts and lib/server/checkout.ts.
 
+/** A booking row with its athlete ids, as the database functions return it. */
 type BookingJson = BookingRow & { athlete_ids: string[] };
-
-/**
- * Records a paid purchase and books its first session, all-or-nothing, in
- * one database transaction (complete_checkout in supabase/schema.sql), so
- * two people can't take the same slot.
- * TODO: Stripe Checkout — call this from the Stripe webhook instead.
- */
-export async function completeCheckout(input: CheckoutInput): Promise<CheckoutResult> {
-  const res = must(
-    await supabase().rpc("complete_checkout", {
-      p_package_id: input.packageId,
-      p_location_id: input.locationId,
-      p_start: input.start,
-      p_name: input.customer.name,
-      p_email: input.customer.email,
-      p_phone: input.customer.phone,
-      p_athletes: input.athletes,
-      p_notes: input.notes ?? null,
-      p_stripe_checkout_session_id: input.stripeCheckoutSessionId ?? null,
-    }),
-  ) as {
-    customer_id: string;
-    athlete_ids: string[];
-    purchase: PurchaseRow;
-    credit_ids: string[];
-    booking: BookingJson;
-  };
-
-  const booking = toBooking(res.booking, res.booking.athlete_ids);
-  const purchase = toPurchase(res.purchase, res.athlete_ids);
-  changed();
-  return {
-    customer: {
-      id: res.customer_id,
-      name: input.customer.name.trim(),
-      email: input.customer.email.trim().toLowerCase(),
-      phone: input.customer.phone.trim(),
-      createdAt: purchase.createdAt,
-    },
-    athletes: res.athlete_ids.map((id, i) => ({
-      id,
-      customerId: res.customer_id,
-      name: input.athletes[i]?.name.trim() ?? "",
-      age: input.athletes[i]?.age ?? 0,
-      skillLevel: input.athletes[i]?.skillLevel ?? "beginner",
-      createdAt: purchase.createdAt,
-    })),
-    purchase,
-    credits: res.credit_ids.map((id) => ({
-      id,
-      purchaseId: purchase.id,
-      customerId: res.customer_id,
-      packageId: purchase.packageId,
-      status: id === booking.creditId ? "booked" : "available",
-      bookingId: id === booking.creditId ? booking.id : null,
-    })),
-    booking,
-  };
-}
 
 // ============================================== account (credits, bookings)
 
@@ -611,6 +547,8 @@ export type BookingDetail = {
   athletes: Athlete[];
   /** Sessions still unbooked on this booking's package (filled by getBooking). */
   creditsRemaining?: number;
+  /** Payment status of the purchase this booking belongs to (admin calendar). */
+  paymentStatus?: Purchase["status"];
 };
 
 export type AccountSummary = {
@@ -625,6 +563,7 @@ export type AccountSummary = {
 type BookingWithJoins = BookingRow & {
   booking_athletes: { athlete_id: string; athletes: AthleteRow | null }[];
   customers?: CustomerRow | null;
+  purchases?: { status: Purchase["status"] } | null;
 };
 
 /**
@@ -646,7 +585,7 @@ export async function getAccountByEmail(email: string, now = new Date()): Promis
       .from("purchases")
       .select("*, purchase_athletes(athlete_id)")
       .eq("customer_id", customer.id)
-      .eq("status", "paid")
+      .in("status", ["paid", "pending"])
       .order("created_at", { ascending: false }),
     db.from("session_credits").select("*").eq("customer_id", customer.id),
     db
@@ -663,9 +602,26 @@ export async function getAccountByEmail(email: string, now = new Date()): Promis
   const credits = must(creditRows) as CreditRow[];
   const locById = new Map(locations.map((l) => [l.id, l]));
 
+  const details = (must(bookingRows) as BookingWithJoins[])
+    .map(
+      (r): BookingDetail => ({
+        booking: toBooking(r, r.booking_athletes.map((a) => a.athlete_id)),
+        package: packages.get(r.package_id) ?? null,
+        location: locById.get(r.location_id) ?? null,
+        customer,
+        athletes: r.booking_athletes.flatMap((a) => (a.athletes ? [toAthlete(a.athletes)] : [])),
+      }),
+    )
+    // A hold that ran out without payment is as good as cancelled.
+    .filter((d) => !isExpiredHold(d.booking, now.getTime()));
+
+  // Pending purchases are shown only while their slot is still held.
+  const liveHolds = new Set(details.filter((d) => d.booking.status === "pending").map((d) => d.booking.purchaseId));
   const purchases: PurchaseSummary[] = (
     must(purchaseRows) as (PurchaseRow & { purchase_athletes: { athlete_id: string }[] })[]
-  ).map((r) => {
+  )
+    .filter((r) => r.status === "paid" || liveHolds.has(r.id))
+    .map((r) => {
     const mine = credits.filter((c) => c.purchase_id === r.id);
     return {
       purchase: toPurchase(r, r.purchase_athletes.map((a) => a.athlete_id)),
@@ -675,15 +631,6 @@ export async function getAccountByEmail(email: string, now = new Date()): Promis
     };
   });
 
-  const details = (must(bookingRows) as BookingWithJoins[]).map(
-    (r): BookingDetail => ({
-      booking: toBooking(r, r.booking_athletes.map((a) => a.athlete_id)),
-      package: packages.get(r.package_id) ?? null,
-      location: locById.get(r.location_id) ?? null,
-      customer,
-      athletes: r.booking_athletes.flatMap((a) => (a.athletes ? [toAthlete(a.athletes)] : [])),
-    }),
-  );
   const t = now.getTime();
   const upcoming = details.filter((d) => Date.parse(d.booking.end) > t);
   const past = details.filter((d) => Date.parse(d.booking.end) <= t).reverse();
@@ -707,7 +654,7 @@ export async function getBookings(range: {
   const { from, to } = dayRange(range.fromDate, range.toDate);
   let q = supabase()
     .from("bookings")
-    .select("*, booking_athletes(athlete_id, athletes(*)), customers(*)")
+    .select("*, booking_athletes(athlete_id, athletes(*)), customers(*), purchases!bookings_purchase_id_fkey(status)")
     .gte("start_at", from)
     .lt("start_at", to);
   if (!range.includeCancelled) q = q.neq("status", "cancelled");
@@ -717,13 +664,74 @@ export async function getBookings(range: {
     getLocations({ includeInactive: true }),
   ]);
   const locById = new Map(locations.map((l) => [l.id, l]));
-  return (must(rows) as BookingWithJoins[]).map((r) => ({
-    booking: toBooking(r, r.booking_athletes.map((a) => a.athlete_id)),
-    package: packages.get(r.package_id) ?? null,
-    location: locById.get(r.location_id) ?? null,
-    customer: r.customers ? toCustomer(r.customers) : null,
-    athletes: r.booking_athletes.flatMap((a) => (a.athletes ? [toAthlete(a.athletes)] : [])),
-  }));
+  return (must(rows) as BookingWithJoins[])
+    .map((r) => ({
+      booking: toBooking(r, r.booking_athletes.map((a) => a.athlete_id)),
+      package: packages.get(r.package_id) ?? null,
+      location: locById.get(r.location_id) ?? null,
+      customer: r.customers ? toCustomer(r.customers) : null,
+      athletes: r.booking_athletes.flatMap((a) => (a.athletes ? [toAthlete(a.athletes)] : [])),
+      paymentStatus: r.purchases?.status,
+    }))
+    .filter((d) => range.includeCancelled || !isExpiredHold(d.booking));
+}
+
+export type PaymentRow = {
+  purchase: Purchase;
+  package: Package | null;
+  customer: Customer | null;
+  /** The first session booked with this purchase (null if it was released or lost). */
+  firstSession: { start: string; end: string; status: Booking["status"]; holdExpiresAt?: string } | null;
+  /** Paid, but the held time was gone when the payment arrived (sessions are all in the account). */
+  slotLost: boolean;
+};
+
+/** Recent purchases with their payment status, newest first. Derrick only. */
+export async function getRecentPurchases(limit = 50): Promise<PaymentRow[]> {
+  const [rows, packages] = await Promise.all([
+    supabase()
+      .from("purchases")
+      .select(
+        "*, purchase_athletes(athlete_id), customers(*), bookings!bookings_purchase_id_fkey(start_at, end_at, status, hold_expires_at, credit_id, created_at)",
+      )
+      .order("created_at", { ascending: false })
+      .limit(limit),
+    getAllPackages(),
+  ]);
+  type Row = PurchaseRow & {
+    purchase_athletes: { athlete_id: string }[];
+    customers: CustomerRow | null;
+    bookings: {
+      start_at: string;
+      end_at: string;
+      status: Booking["status"];
+      hold_expires_at: string | null;
+      credit_id: string | null;
+      created_at: string;
+    }[];
+  };
+  return (must(rows) as Row[]).map((r) => {
+    const first = [...r.bookings].sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+    const purchase = toPurchase(r, r.purchase_athletes.map((a) => a.athlete_id));
+    const firstSession = first
+      ? {
+          start: iso(first.start_at),
+          end: iso(first.end_at),
+          status: first.status,
+          holdExpiresAt: first.hold_expires_at ? iso(first.hold_expires_at) : undefined,
+        }
+      : null;
+    // An unpaid hold whose time ran out shows as expired even before the cleanup runs.
+    if (purchase.status === "pending" && firstSession && isExpiredHold(firstSession)) purchase.status = "expired";
+    return {
+      purchase,
+      package: packages.get(r.package_id) ?? null,
+      customer: r.customers ? toCustomer(r.customers) : null,
+      firstSession,
+      // A cancelled first booking that never got a session credit was never confirmed.
+      slotLost: purchase.status === "paid" && (!first || (first.status === "cancelled" && first.credit_id === null)),
+    };
+  });
 }
 
 /**

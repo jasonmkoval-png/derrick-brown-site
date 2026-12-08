@@ -15,6 +15,8 @@
 --        - A signed-in customer can read only their own bookings.
 --   4. Database functions the website calls to book and cancel sessions,
 --      so every booking is checked and saved in one safe step.
+--   5. Checkout functions that only the website's SERVER can call (with the
+--      Supabase secret key): start a Stripe payment, confirm it, release it.
 --
 -- Times: "timestamptz" columns are exact moments (stored in UTC).
 -- Opening-hour times ("time" / "date" columns) are America/Boise local time.
@@ -112,8 +114,9 @@ create table if not exists public.purchases (
   customer_id                text not null references public.customers(id),
   package_id                 text not null references public.packages(id),
   amount_cents               int  not null check (amount_cents >= 0),
-  status                     text not null default 'pending' check (status in ('pending', 'paid', 'refunded')),
-  stripe_checkout_session_id text unique,   -- TODO: Stripe Checkout
+  -- pending = waiting for Stripe; paid; expired = never paid (slot released).
+  status                     text not null default 'pending' check (status in ('pending', 'paid', 'expired', 'refunded')),
+  stripe_checkout_session_id text unique,   -- Stripe Checkout Session id (cs_...)
   created_at                 timestamptz not null default now()
 );
 
@@ -128,12 +131,14 @@ create table if not exists public.bookings (
   id          text primary key default gen_random_uuid()::text,
   customer_id text not null references public.customers(id),
   purchase_id text not null references public.purchases(id),
-  credit_id   text not null,                -- foreign key added below (circular with session_credits)
+  credit_id   text,                         -- set once paid; foreign key added below (circular with session_credits)
   package_id  text not null references public.packages(id),
   location_id text not null references public.locations(id),
   start_at    timestamptz not null,
   end_at      timestamptz not null,
-  status      text not null default 'confirmed' check (status in ('confirmed', 'cancelled', 'completed')),
+  -- pending = slot held while the customer pays on Stripe (until hold_expires_at).
+  status      text not null default 'confirmed' check (status in ('pending', 'confirmed', 'cancelled', 'completed')),
+  hold_expires_at timestamptz,
   notes       text,
   created_at  timestamptz not null default now(),
   check (end_at > start_at),
@@ -166,6 +171,20 @@ begin
       add constraint bookings_credit_fk foreign key (credit_id) references public.session_credits(id);
   end if;
 end $$;
+
+-- Upgrades for databases created before Stripe was connected (safe to re-run).
+alter table public.bookings  add column if not exists hold_expires_at timestamptz;
+alter table public.bookings  alter column credit_id drop not null;
+alter table public.bookings  drop constraint if exists bookings_status_check;
+alter table public.bookings  add constraint bookings_status_check
+  check (status in ('pending', 'confirmed', 'cancelled', 'completed'));
+-- Only a pending (unpaid) or cancelled booking may be without a session credit.
+alter table public.bookings  drop constraint if exists bookings_credit_required;
+alter table public.bookings  add constraint bookings_credit_required
+  check (credit_id is not null or status in ('pending', 'cancelled'));
+alter table public.purchases drop constraint if exists purchases_status_check;
+alter table public.purchases add constraint purchases_status_check
+  check (status in ('pending', 'paid', 'expired', 'refunded'));
 
 create index if not exists bookings_start_at_idx       on public.bookings (start_at);
 create index if not exists bookings_customer_id_idx    on public.bookings (customer_id);
@@ -215,15 +234,21 @@ insert into public.booking_settings default values on conflict (id) do nothing;
 
 -- ---------------------------------------------------- who is signed in
 
+-- Derrick's email. This is the single place that decides who the admin is.
+create or replace function public.is_admin_email(p_email text) returns boolean
+language sql immutable set search_path = ''
+as $$
+  select coalesce(lower(trim(p_email)) = 'apttmh.db@gmail.com', false);
+$$;
+
 -- True only for Derrick's account, and only once its email is confirmed.
--- This is the single place that decides who the admin is.
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select exists (
     select 1 from auth.users u
     where u.id = auth.uid()
-      and lower(u.email) = 'apttmh.db@gmail.com'
+      and public.is_admin_email(u.email)
       and u.email_confirmed_at is not null
   );
 $$;
@@ -374,6 +399,7 @@ begin
   if exists (
     select 1 from public.bookings b
     where b.status <> 'cancelled'
+      and not (b.status = 'pending' and b.hold_expires_at < now())
       and b.start_at < p_end   + make_interval(mins => s.buffer_minutes)
       and b.end_at   > p_start - make_interval(mins => s.buffer_minutes)
   ) then
@@ -410,10 +436,42 @@ begin
   return v_id;
 end $$;
 
--- Records a paid purchase and books its first session, all-or-nothing.
--- TODO: Stripe Checkout — once payments are real, only the Stripe webhook
--- (server, secret key) should call this, and only after payment succeeds.
-create or replace function public.complete_checkout(
+-- ------------------------------------------------- checkout (Stripe)
+-- The flow: the website's server calls start_checkout() when the customer
+-- clicks Pay. That saves the purchase and first booking as "pending" and
+-- holds the slot. Then the customer pays on Stripe's page, and Stripe tells
+-- the server (webhook):
+--   paid    -> confirm_checkout(): purchase paid, credits made, booking confirmed;
+--   expired -> release_checkout(): booking cancelled, slot free again.
+-- If a Stripe message is ever lost, a hold past hold_expires_at no longer
+-- blocks the slot and is cleaned up by release_expired_holds().
+-- Only the server (Supabase secret key, role service_role) can call these.
+
+-- How long a slot is held while the customer is on Stripe's page. Stripe's
+-- page itself closes after 30 minutes; the few extra minutes make sure a
+-- payment made in the last second still finds its slot waiting.
+create or replace function public.checkout_hold() returns interval
+language sql immutable set search_path = ''
+as $$ select interval '35 minutes' $$;
+
+-- Cancels unpaid holds whose time ran out. Called inside the booking lock.
+create or replace function public.release_expired_holds()
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  with gone as (
+    update public.bookings set status = 'cancelled'
+    where status = 'pending' and hold_expires_at < now()
+    returning purchase_id
+  )
+  update public.purchases set status = 'expired'
+  where status = 'pending' and id in (select purchase_id from gone);
+end $$;
+
+-- Saves a PENDING purchase and first booking, holding the slot. The price
+-- comes from the packages table, never from the browser. p_signed_in_email
+-- is the email the server verified from the visitor's sign-in (or null).
+create or replace function public.start_checkout(
   p_package_id text,
   p_location_id text,
   p_start timestamptz,
@@ -422,7 +480,7 @@ create or replace function public.complete_checkout(
   p_phone text,
   p_athletes jsonb,          -- [{ "name": "Sam", "age": 12, "skillLevel": "beginner" }, ...]
   p_notes text default null,
-  p_stripe_checkout_session_id text default null)
+  p_signed_in_email text default null)
 returns jsonb language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -435,7 +493,7 @@ declare
   v_can_edit    boolean;
   v_purchase_id text;
   v_booking_id  text;
-  v_credit_ids  text[];
+  v_hold_until  timestamptz := now() + public.checkout_hold();
   v_athlete_ids text[] := '{}';
   v_ath_id      text;
   v_ath_name    text;
@@ -445,6 +503,7 @@ declare
 begin
   -- One booking at a time, so two people can't take the same slot.
   perform pg_advisory_xact_lock(hashtext('coach-derrick-bookings'));
+  perform public.release_expired_holds();
 
   select * into pkg from public.packages where id = p_package_id and active;
   if not found then
@@ -467,7 +526,9 @@ begin
   -- athlete details are only updated when they (or Derrick) are signed in,
   -- so a visitor can't change someone else's details by typing their email.
   select id into v_customer_id from public.customers where email = v_email;
-  v_can_edit := v_customer_id is null or public.is_admin() or public.my_email() = v_email;
+  v_can_edit := v_customer_id is null
+    or public.is_admin_email(p_signed_in_email)
+    or lower(trim(p_signed_in_email)) = v_email;
   if v_customer_id is null then
     insert into public.customers (name, email, phone) values (v_name, v_email, v_phone)
       returning id into v_customer_id;
@@ -495,29 +556,112 @@ begin
     end if;
   end loop;
 
-  -- TODO: Stripe Checkout — status is 'paid' because payment is mocked.
-  insert into public.purchases (customer_id, package_id, amount_cents, status, stripe_checkout_session_id)
-    values (v_customer_id, pkg.id, pkg.price_cents, 'paid', p_stripe_checkout_session_id)
+  insert into public.purchases (customer_id, package_id, amount_cents, status)
+    values (v_customer_id, pkg.id, pkg.price_cents, 'pending')
     returning id into v_purchase_id;
   insert into public.purchase_athletes (purchase_id, athlete_id)
     select v_purchase_id, unnest(v_athlete_ids);
 
+  -- The held slot. No session credit yet: those are made once paid.
+  insert into public.bookings
+      (customer_id, purchase_id, credit_id, package_id, location_id, start_at, end_at, status, hold_expires_at, notes)
+    values (v_customer_id, v_purchase_id, null, pkg.id, p_location_id, p_start, v_end, 'pending', v_hold_until,
+            nullif(trim(p_notes), ''))
+    returning id into v_booking_id;
+  insert into public.booking_athletes (booking_id, athlete_id)
+    select v_booking_id, unnest(v_athlete_ids);
+
+  return jsonb_build_object(
+    'purchase_id',     v_purchase_id,
+    'booking_id',      v_booking_id,
+    'amount_cents',    pkg.price_cents,
+    'package_name',    pkg.name,
+    'sessions',        pkg.sessions,
+    'email',           v_email,
+    'hold_expires_at', v_hold_until
+  );
+end $$;
+
+-- Payment succeeded (Stripe webhook): mark paid, create the session
+-- credits and confirm the first booking. Safe to call twice: Stripe can
+-- send the same message more than once.
+-- Returns result = 'confirmed', 'already_paid', or 'slot_lost' (the hold ran
+-- out and someone else took the time: the customer keeps all their credits
+-- and can book from their account; Derrick should contact them).
+create or replace function public.confirm_checkout(p_purchase_id text, p_stripe_checkout_session_id text)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare
+  p            public.purchases;
+  pkg          public.packages;
+  b            public.bookings;
+  v_credit_ids text[];
+  v_result     text := 'confirmed';
+begin
+  perform pg_advisory_xact_lock(hashtext('coach-derrick-bookings'));
+
+  select * into p from public.purchases where id = p_purchase_id for update;
+  if not found then
+    raise exception 'Purchase not found.' using hint = 'NOT_FOUND';
+  end if;
+  select * into b from public.bookings where purchase_id = p.id order by created_at limit 1 for update;
+
+  if p.status = 'paid' then
+    return jsonb_build_object('result', 'already_paid', 'purchase_id', p.id, 'booking_id', b.id, 'booking_status', b.status);
+  end if;
+  if p.status not in ('pending', 'expired') then
+    raise exception 'Purchase is %, not pending.', p.status using hint = 'VALIDATION';
+  end if;
+
+  select * into pkg from public.packages where id = p.package_id;
+  update public.purchases
+    set status = 'paid', stripe_checkout_session_id = coalesce(p_stripe_checkout_session_id, stripe_checkout_session_id)
+    where id = p.id;
+
   with ins as (
     insert into public.session_credits (purchase_id, customer_id, package_id)
-      select v_purchase_id, v_customer_id, pkg.id from generate_series(1, pkg.sessions)
+      select p.id, p.customer_id, p.package_id from generate_series(1, pkg.sessions)
       returning id
   )
   select array_agg(id) into v_credit_ids from ins;
 
-  v_booking_id := public.create_booking(v_credit_ids[1], p_location_id, p_start, v_end, p_notes);
+  if b.id is not null and b.status = 'cancelled' then
+    -- The hold ran out before the payment arrived: take the slot back if it is still free.
+    begin
+      perform public.assert_slot_free(b.location_id, b.start_at, b.end_at);
+      update public.bookings set status = 'pending' where id = b.id;
+      b.status := 'pending';
+    exception when others then
+      v_result := 'slot_lost';
+    end;
+  end if;
 
-  return jsonb_build_object(
-    'customer_id', v_customer_id,
-    'athlete_ids', to_jsonb(v_athlete_ids),
-    'purchase',    (select to_jsonb(p) from public.purchases p where p.id = v_purchase_id),
-    'credit_ids',  to_jsonb(v_credit_ids),
-    'booking',     public.booking_json(v_booking_id)
-  );
+  if b.id is not null and b.status = 'pending' then
+    update public.bookings set status = 'confirmed', credit_id = v_credit_ids[1], hold_expires_at = null where id = b.id;
+    update public.session_credits set status = 'booked', booking_id = b.id where id = v_credit_ids[1];
+  elsif b.id is null then
+    v_result := 'slot_lost';
+  end if;
+
+  return jsonb_build_object('result', v_result, 'purchase_id', p.id, 'booking_id', b.id,
+                            'booking_status', case when v_result = 'slot_lost' then 'cancelled' else 'confirmed' end);
+end $$;
+
+-- Not paid (Stripe session expired, or the customer cancelled): free the
+-- slot. Does nothing if the purchase was already paid or released.
+-- Returns true if a hold was released.
+create or replace function public.release_checkout(p_purchase_id text)
+returns boolean language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('coach-derrick-bookings'));
+  update public.purchases set status = 'expired' where id = p_purchase_id and status = 'pending';
+  if not found then
+    return false;
+  end if;
+  update public.bookings set status = 'cancelled', hold_expires_at = null
+    where purchase_id = p_purchase_id and status = 'pending';
+  return true;
 end $$;
 
 -- Books one remaining session of a package (from /account). Only the
@@ -533,9 +677,11 @@ declare
   v_end       timestamptz;
 begin
   perform pg_advisory_xact_lock(hashtext('coach-derrick-bookings'));
+  perform public.release_expired_holds();
 
   select * into p from public.purchases where id = p_purchase_id and status = 'paid';
-  if not found or not (public.is_admin() or p.customer_id = public.my_customer_id()) then
+  -- coalesce: a visitor with no customer record must count as "not the owner".
+  if not found or not coalesce(public.is_admin() or p.customer_id = public.my_customer_id(), false) then
     raise exception 'Purchase not found.' using hint = 'NOT_FOUND';
   end if;
   select * into pkg from public.packages where id = p.package_id;
@@ -562,7 +708,7 @@ declare
 begin
   select * into s from public.booking_settings where id;
   select * into b from public.bookings where id = p_booking_id and status = 'confirmed' for update;
-  if not found or not (public.is_admin() or b.customer_id = public.my_customer_id()) then
+  if not found or not coalesce(public.is_admin() or b.customer_id = public.my_customer_id(), false) then
     raise exception 'Booking not found.' using hint = 'NOT_FOUND';
   end if;
   if not public.is_admin() and now() > b.start_at - make_interval(hours => s.min_notice_hours) then
@@ -580,6 +726,7 @@ language sql stable security definer set search_path = ''
 as $$
   select 'booking', b.location_id, b.start_at, b.end_at from public.bookings b
     where b.status <> 'cancelled' and b.end_at > p_from and b.start_at < p_to
+      and not (b.status = 'pending' and b.hold_expires_at < now())
   union all
   select 'block', t.location_id, t.start_at, t.end_at from public.blocked_times t
     where t.end_at > p_from and t.start_at < p_to;
@@ -607,11 +754,23 @@ $$;
 revoke execute on function public.assert_slot_free(text, timestamptz, timestamptz) from public, anon, authenticated;
 revoke execute on function public.booking_json(text) from public, anon, authenticated;
 revoke execute on function public.create_booking(text, text, timestamptz, timestamptz, text) from public, anon, authenticated;
+revoke execute on function public.release_expired_holds() from public, anon, authenticated;
+
+-- The old checkout that marked purchases paid without any payment. Removed:
+-- only the server may record a purchase now.
+drop function if exists public.complete_checkout(text, text, timestamptz, text, text, text, jsonb, text, text);
+
+-- Checkout: the website's server only (Supabase secret key). Never the browser.
+revoke execute on function public.start_checkout(text, text, timestamptz, text, text, text, jsonb, text, text) from public, anon, authenticated;
+revoke execute on function public.confirm_checkout(text, text) from public, anon, authenticated;
+revoke execute on function public.release_checkout(text) from public, anon, authenticated;
+grant  execute on function public.start_checkout(text, text, timestamptz, text, text, text, jsonb, text, text) to service_role;
+grant  execute on function public.confirm_checkout(text, text) to service_role;
+grant  execute on function public.release_checkout(text) to service_role;
 
 grant execute on function public.is_admin()       to anon, authenticated;
 grant execute on function public.my_email()       to anon, authenticated;
 grant execute on function public.my_customer_id() to anon, authenticated;
-grant execute on function public.complete_checkout(text, text, timestamptz, text, text, text, jsonb, text, text) to anon, authenticated;
 grant execute on function public.get_busy_times(timestamptz, timestamptz) to anon, authenticated;
 grant execute on function public.get_booking_confirmation(text) to anon, authenticated;
 revoke execute on function public.book_with_credit(text, text, timestamptz, text) from public, anon;

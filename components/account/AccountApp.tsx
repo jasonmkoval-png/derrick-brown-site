@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Alert, Field, Spinner, TextInput } from "@/components/ui/form";
+import { PaymentStatus } from "@/components/ui/PaymentStatus";
 import { sendSignInLink, useAccountEmail, useRememberedEmail } from "@/lib/account-session";
 import { signOut, useAuth } from "@/lib/auth";
 import {
@@ -17,7 +18,7 @@ import {
 import { directionsUrl, fullAddress } from "@/lib/format";
 import { useAsync, useDataVersion, useIsClient } from "@/lib/hooks";
 import { downloadIcs } from "@/lib/ics";
-import { formatLongDate, formatShortDate, formatTimeRange } from "@/lib/time";
+import { formatLongDate, formatShortDate, formatTime, formatTimeRange } from "@/lib/time";
 import type { Slot } from "@/lib/types";
 import { SKILL_LEVELS } from "@/lib/validation";
 import { BookCreditFlow } from "./BookCreditFlow";
@@ -168,6 +169,7 @@ function Account({ email }: { email: string }) {
 
   const { customer, purchases, upcoming, past, athletes, creditsRemaining } = account;
   const withCredits = purchases.filter((p) => p.creditsRemaining > 0);
+  const hasPending = purchases.some((p) => p.purchase.status === "pending");
   const lastLocationId = upcoming[0]?.booking.locationId ?? past[0]?.booking.locationId;
 
   const showNotice = (text: string) => {
@@ -230,7 +232,7 @@ function Account({ email }: { email: string }) {
         <h2 id="pk-h" className="font-display text-3xl font-bold uppercase tracking-wide">
           Your packages
         </h2>
-        {withCredits.length === 0 && (
+        {withCredits.length === 0 && !hasPending && (
           <p className="mt-3 text-fg-muted">
             You&rsquo;ve used all your sessions.{" "}
             <Link href="/#packages" className="text-primary underline underline-offset-4">
@@ -341,6 +343,25 @@ function PurchaseCard({
 }) {
   const { purchase, package: pkg, creditsTotal, creditsRemaining } = summary;
   const used = creditsTotal - creditsRemaining;
+
+  if (purchase.status === "pending") {
+    return (
+      <div className="border border-dashed border-line-strong bg-surface p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="font-display text-2xl font-bold uppercase tracking-wide">{pkg?.name ?? "Package"}</p>
+            <p className="text-sm text-fg-muted">Started {formatShortDate(purchase.createdAt)}</p>
+          </div>
+          <PaymentStatus status="pending" />
+        </div>
+        <p className="mt-4 text-sm text-fg-muted">
+          We&rsquo;re waiting for your payment to go through on Stripe. Your sessions appear here once it&rsquo;s
+          paid. If you closed the payment page, nothing was charged and the held time is released automatically.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`border p-5 sm:p-6 ${creditsRemaining > 0 ? "border-line bg-surface" : "border-line bg-canvas-alt opacity-75"}`}
@@ -350,6 +371,9 @@ function PurchaseCard({
           <p className="font-display text-2xl font-bold uppercase tracking-wide">{pkg?.name ?? "Package"}</p>
           <p className="text-sm text-fg-muted">
             Purchased {formatShortDate(purchase.createdAt)} · {pkg?.sessionMinutes} min sessions
+          </p>
+          <p className="mt-2">
+            <PaymentStatus status={purchase.status} />
           </p>
         </div>
         <p className="text-right">
@@ -388,6 +412,8 @@ function UpcomingRow({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const label = `${formatLongDate(booking.start)}, ${formatTimeRange(booking.start, booking.end)}`;
+  // Held while the customer pays on Stripe: not booked yet, so it can't be cancelled here.
+  const pending = booking.status === "pending";
 
   const cancel = async () => {
     if (!window.confirm(`Cancel your session on ${label}?`)) return;
@@ -406,6 +432,11 @@ function UpcomingRow({
     <li className="border border-line bg-surface p-5 sm:p-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
+          {pending && (
+            <p className="mb-2">
+              <PaymentStatus status="pending" />
+            </p>
+          )}
           <p className="display text-2xl sm:text-3xl">{formatLongDate(booking.start)}</p>
           <p className="text-fg-muted">{formatTimeRange(booking.start, booking.end)}</p>
           {location && (
@@ -444,14 +475,16 @@ function UpcomingRow({
               Directions<span className="sr-only"> to {location.name} (opens in a new tab)</span> ↗
             </a>
           )}
-          <button
-            type="button"
-            onClick={cancel}
-            disabled={busy}
-            className="text-xs font-semibold uppercase tracking-[0.14em] text-danger/90 underline decoration-danger/40 underline-offset-4 hover:text-danger disabled:opacity-50"
-          >
-            Cancel<span className="sr-only"> session on {label}</span>
-          </button>
+          {!pending && (
+            <button
+              type="button"
+              onClick={cancel}
+              disabled={busy}
+              className="text-xs font-semibold uppercase tracking-[0.14em] text-danger/90 underline decoration-danger/40 underline-offset-4 hover:text-danger disabled:opacity-50"
+            >
+              Cancel<span className="sr-only"> session on {label}</span>
+            </button>
+          )}
         </div>
       </div>
       {error && (
@@ -459,7 +492,11 @@ function UpcomingRow({
           {error}
         </p>
       )}
-      <p className="mt-4 text-xs text-fg-subtle">Cancel up to {noticeHours} hours before the session starts.</p>
+      <p className="mt-4 text-xs text-fg-subtle">
+        {pending
+          ? `Awaiting payment. This time is held for you until ${booking.holdExpiresAt ? formatTime(booking.holdExpiresAt) : "the payment page closes"}.`
+          : `Cancel up to ${noticeHours} hours before the session starts.`}
+      </p>
     </li>
   );
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Alert, Spinner } from "@/components/ui/form";
+import { PaymentStatus } from "@/components/ui/PaymentStatus";
 import { openWindowsForDate } from "@/lib/availability";
 import {
   cancelBooking,
@@ -350,9 +351,13 @@ function BookingCard({ detail }: { detail: BookingDetail }) {
   const { booking, athletes, customer, location, package: pkg } = detail;
   const saver = useSaver();
   const names = athletes.map((a) => a.name).join(", ") || "Athlete";
+  // Held while the customer pays on Stripe; becomes a normal session once paid.
+  const pending = booking.status === "pending";
 
   return (
-    <details className="group border-l-2 border-primary bg-surface-raised">
+    <details
+      className={`group bg-surface-raised ${pending ? "border border-l-2 border-dashed border-line-strong" : "border-l-2 border-primary"}`}
+    >
       <summary className="cursor-pointer list-none p-2.5 marker:hidden [&::-webkit-details-marker]:hidden">
         <span className="block text-xs font-semibold text-primary">
           {formatTime(booking.start)}–{formatTime(booking.end)}
@@ -360,6 +365,9 @@ function BookingCard({ detail }: { detail: BookingDetail }) {
         <span className="block truncate text-sm font-semibold">{names}</span>
         <span className="block truncate text-[0.7rem] text-fg-muted">
           {pkg?.name.replace(" Package", "")} · {shortGym(location?.name)}
+        </span>
+        <span className="mt-1.5 block">
+          <PaymentStatus status={pending ? "pending" : (detail.paymentStatus ?? "paid")} />
         </span>
       </summary>
       <div className="space-y-3 border-t border-line p-3 text-xs text-fg-muted">
@@ -395,24 +403,32 @@ function BookingCard({ detail }: { detail: BookingDetail }) {
           </div>
         )}
         {booking.notes && <p className="whitespace-pre-line italic">“{booking.notes}”</p>}
-        <div className="flex flex-col gap-1 pt-1">
-          <LinkButton
-            tone="danger"
-            label={`Cancel session for ${names}`}
-            onClick={() => {
-              if (
-                window.confirm(
-                  `Cancel ${names}'s session on ${formatDateString(toLocalDate(new Date(booking.start)))} at ${formatTime(booking.start)}? The session credit goes back to their account.`,
-                )
-              ) {
-                void saver.run(() => cancelBooking(booking.id, { by: "admin" }));
-              }
-            }}
-          >
-            Cancel session
-          </LinkButton>
-          <SaveMessage message={saver.message} />
-        </div>
+        {pending ? (
+          <p className="pt-1">
+            Awaiting payment on Stripe. The time is held until{" "}
+            {booking.holdExpiresAt ? formatTime(booking.holdExpiresAt) : "the payment page closes"}; if they don&rsquo;t
+            pay, it frees up automatically.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-1 pt-1">
+            <LinkButton
+              tone="danger"
+              label={`Cancel session for ${names}`}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Cancel ${names}'s session on ${formatDateString(toLocalDate(new Date(booking.start)))} at ${formatTime(booking.start)}? The session credit goes back to their account.`,
+                  )
+                ) {
+                  void saver.run(() => cancelBooking(booking.id, { by: "admin" }));
+                }
+              }}
+            >
+              Cancel session
+            </LinkButton>
+            <SaveMessage message={saver.message} />
+          </div>
+        )}
       </div>
     </details>
   );

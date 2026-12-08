@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // Private or personal pages: keep them out of search results.
-      disallow: ["/admin", "/account", "/book/confirmation"],
+      disallow: ["/admin", "/account", "/book/confirmation", "/book/cancelled"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };
