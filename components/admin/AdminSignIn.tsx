@@ -55,7 +55,7 @@ export function AdminSignIn() {
   return (
     <form onSubmit={submit} noValidate className="max-w-lg border border-line bg-surface p-6 sm:p-8">
       <h2 className="font-display text-3xl font-bold uppercase tracking-wide">Admin sign-in</h2>
-      <p className="mt-2 text-fg-muted">For Coach Derrick only.</p>
+      <p className="mt-2 text-fg-muted">For authorized users only.</p>
 
       {error && (
         <div className="mt-6">
