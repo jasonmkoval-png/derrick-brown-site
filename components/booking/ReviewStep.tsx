@@ -97,7 +97,13 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
       {failure && (
         <div ref={errorRef} tabIndex={-1} className="mb-8 focus:outline-none">
           <Alert
-            title={failure.code === "SLOT_TAKEN" ? "That time is no longer available" : "Payment didn't start"}
+            title={
+              failure.code === "SLOT_TAKEN"
+                ? "That time is no longer available"
+                : failure.code === "RATE_LIMITED"
+                  ? "Please wait a moment"
+                  : "Payment didn't start"
+            }
           >
             <p>{failure.message}</p>
             {failure.code === "SLOT_TAKEN" && (

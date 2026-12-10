@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { parseCheckoutInput, signedInEmail, startCheckout } from "@/lib/server/checkout";
+import { clientIp, LIMITS, openHolds, takeLimit } from "@/lib/server/rate-limit";
 
 /**
  * POST /api/checkout: called when the customer clicks Pay.
@@ -20,6 +21,26 @@ export async function POST(request: NextRequest) {
     return Response.json(
       { status: "error", code: "INVALID", message: "Some booking details are missing. Please check the form and try again." },
       { status: 400 },
+    );
+  }
+
+  // Limits: one person can't hold lots of time slots without paying, and one
+  // internet connection can't start checkout over and over.
+  if ((await openHolds(input.customer.email)) >= LIMITS.openHoldsPerEmail) {
+    return Response.json(
+      {
+        status: "error",
+        code: "RATE_LIMITED",
+        message:
+          "You already have payments in progress. Finish paying on the Stripe page you opened, or wait about 30 minutes for those to expire, then try again.",
+      },
+      { status: 429 },
+    );
+  }
+  if (!(await takeLimit("checkout-ip", clientIp(request.headers), LIMITS.checkoutPerIp))) {
+    return Response.json(
+      { status: "error", code: "RATE_LIMITED", message: "Too many payment attempts. Please wait a little while and try again." },
+      { status: 429 },
     );
   }
 

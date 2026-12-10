@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Alert, Field, Spinner, TextArea, TextInput } from "@/components/ui/form";
+import { TOO_MANY_TRIES } from "@/lib/payments";
 import {
   emptyGymRequest,
   GYM_REQUEST_LIMITS,
@@ -51,7 +52,10 @@ export function GymRequestForm() {
         requestAnimationFrame(() => doneRef.current?.focus());
         return;
       }
-      setFailure(result?.message ?? "Something went wrong. Please try again.");
+      setFailure(
+        result?.message ??
+          (res.status === 429 ? TOO_MANY_TRIES : "Something went wrong. Please try again."),
+      );
     } catch {
       setFailure("We couldn't send your request. Please check your connection and try again.");
     } finally {

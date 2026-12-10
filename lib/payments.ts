@@ -14,7 +14,10 @@ import { supabase } from "@/lib/supabase";
 export type CheckoutSessionResult =
   /** Send the browser to Stripe's payment page. */
   | { status: "redirect"; url: string }
-  | { status: "error"; code: "SLOT_TAKEN" | "INVALID" | "UNKNOWN"; message: string };
+  | { status: "error"; code: "SLOT_TAKEN" | "INVALID" | "RATE_LIMITED" | "UNKNOWN"; message: string };
+
+/** Shown when the Vercel Firewall blocks rapid repeat tries. */
+export const TOO_MANY_TRIES = "Too many tries in a short time. Please wait a minute and try again.";
 
 export async function createCheckoutSession(input: CheckoutInput): Promise<CheckoutSessionResult> {
   try {
@@ -28,8 +31,10 @@ export async function createCheckoutSession(input: CheckoutInput): Promise<Check
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify(input),
     });
-    const result = (await res.json()) as CheckoutSessionResult;
+    const result = (await res.json().catch(() => null)) as CheckoutSessionResult | null;
     if (result?.status === "redirect" || result?.status === "error") return result;
+    // Blocked by the Vercel Firewall rule (its answer isn't from this site).
+    if (res.status === 429) return { status: "error", code: "RATE_LIMITED", message: TOO_MANY_TRIES };
   } catch {
     // Network problem: fall through to the message below.
   }

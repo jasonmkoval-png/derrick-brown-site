@@ -1,5 +1,6 @@
 import { parseGymRequest, validateGymRequest } from "@/lib/gym-request";
 import { sendGymRequestEmail } from "@/lib/server/notify";
+import { clientIp, LIMITS, takeLimit } from "@/lib/server/rate-limit";
 import { supabaseAdmin } from "@/lib/server/supabase-admin";
 import { normalizePhone } from "@/lib/validation";
 
@@ -20,6 +21,20 @@ export async function POST(request: Request) {
   const draft = parseGymRequest(body);
   if (!draft || Object.keys(validateGymRequest(draft)).length > 0) {
     return Response.json({ ok: false, message: "Some details are missing. Please check the form and try again." }, { status: 400 });
+  }
+
+  // Limits: 10 requests per internet connection and 3 per email, per day.
+  if (!(await takeLimit("gym-ip", clientIp(request.headers), LIMITS.gymPerIp))) {
+    return Response.json(
+      { ok: false, message: "Too many requests have been sent from this connection today. Please try again tomorrow, or contact Derrick directly." },
+      { status: 429 },
+    );
+  }
+  if (!(await takeLimit("gym-email", draft.email, LIMITS.gymPerEmail))) {
+    return Response.json(
+      { ok: false, message: "You've already sent a few gym requests today. Derrick will get back to you soon; you can send another tomorrow." },
+      { status: 429 },
+    );
   }
 
   const row = {
