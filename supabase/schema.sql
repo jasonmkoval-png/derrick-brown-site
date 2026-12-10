@@ -81,6 +81,23 @@ create table if not exists public.blocked_times (
   check (end_at > start_at)
 );
 
+-- Sessions Derrick adds himself (e.g. an old client who texts him to book).
+-- No payment or package: just who, where and when. They block that time for
+-- online booking like any other session. Either a gym from the site
+-- (location_id) or another place typed in (other_location).
+create table if not exists public.admin_sessions (
+  id             text primary key default gen_random_uuid()::text,
+  athlete_name   text not null check (char_length(trim(athlete_name)) between 1 and 120),
+  location_id    text references public.locations(id) on delete set null,
+  other_location text check (char_length(other_location) <= 200),
+  start_at       timestamptz not null,
+  end_at         timestamptz not null,
+  notes          text check (char_length(notes) <= 1000),
+  created_at     timestamptz not null default now(),
+  check (end_at > start_at),
+  check (location_id is not null or coalesce(trim(other_location), '') <> '')
+);
+
 -- Single-row settings table.
 create table if not exists public.booking_settings (
   id                    boolean primary key default true check (id),
@@ -276,6 +293,7 @@ alter table public.packages           enable row level security;
 alter table public.locations          enable row level security;
 alter table public.availability_rules enable row level security;
 alter table public.blocked_times      enable row level security;
+alter table public.admin_sessions     enable row level security;
 alter table public.booking_settings   enable row level security;
 alter table public.customers          enable row level security;
 alter table public.athletes           enable row level security;
@@ -302,6 +320,12 @@ end $$;
 -- gets just the busy start/end times through get_busy_times() below.
 drop policy if exists "Admin only" on public.blocked_times;
 create policy "Admin only" on public.blocked_times
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- Sessions Derrick adds himself: only Derrick. The booking page gets just
+-- the busy start/end times through get_busy_times() below.
+drop policy if exists "Admin only" on public.admin_sessions;
+create policy "Admin only" on public.admin_sessions
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 -- Customer data: Derrick sees and changes everything; a signed-in customer
@@ -402,6 +426,15 @@ begin
       and not (b.status = 'pending' and b.hold_expires_at < now())
       and b.start_at < p_end   + make_interval(mins => s.buffer_minutes)
       and b.end_at   > p_start - make_interval(mins => s.buffer_minutes)
+  ) then
+    raise exception '%', taken using hint = 'SLOT_TAKEN';
+  end if;
+
+  -- Sessions Derrick added himself count as taken too.
+  if exists (
+    select 1 from public.admin_sessions m
+    where m.start_at < p_end   + make_interval(mins => s.buffer_minutes)
+      and m.end_at   > p_start - make_interval(mins => s.buffer_minutes)
   ) then
     raise exception '%', taken using hint = 'SLOT_TAKEN';
   end if;
@@ -727,6 +760,9 @@ as $$
   select 'booking', b.location_id, b.start_at, b.end_at from public.bookings b
     where b.status <> 'cancelled' and b.end_at > p_from and b.start_at < p_to
       and not (b.status = 'pending' and b.hold_expires_at < now())
+  union all
+  select 'booking', m.location_id, m.start_at, m.end_at from public.admin_sessions m
+    where m.end_at > p_from and m.start_at < p_to
   union all
   select 'block', t.location_id, t.start_at, t.end_at from public.blocked_times t
     where t.end_at > p_from and t.start_at < p_to;

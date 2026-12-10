@@ -188,3 +188,20 @@ export type GymRequest = {
   status: "new" | "handled";
   createdAt: string;
 };
+
+/**
+ * A session Derrick added himself from the admin Calendar (e.g. a client who
+ * texted him). No payment or package. Blocks that time for online booking.
+ */
+export type ManualSession = {
+  id: string;
+  athleteName: string;
+  /** A gym from the site, or null when otherLocation is used. */
+  locationId: string | null;
+  /** Another place, typed in (not added to the site's gyms). */
+  otherLocation: string | null;
+  start: string;
+  end: string;
+  notes: string | null;
+  createdAt: string;
+};

@@ -24,3 +24,7 @@ create policy "Admin can do everything" on public.gym_requests
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 revoke all on public.gym_requests from anon;
 grant select, insert, update, delete on public.gym_requests to authenticated;
+
+-- Tell Supabase's API about the change right away (otherwise it can say
+-- "Could not find the table ... in the schema cache" for a while).
+notify pgrst, 'reload schema';

@@ -7,10 +7,12 @@ import { PaymentStatus } from "@/components/ui/PaymentStatus";
 import { openWindowsForDate } from "@/lib/availability";
 import {
   cancelBooking,
+  deleteManualSession,
   getAvailabilityRules,
   getBlockedTimes,
   getBookings,
   getLocations,
+  getManualSessions,
   type BookingDetail,
 } from "@/lib/data";
 import { useAsync, useDataVersion } from "@/lib/hooks";
@@ -24,8 +26,9 @@ import {
   toLocalDate,
   zonedTimeToUtc,
 } from "@/lib/time";
-import type { AvailabilityRule, BlockedTime, Location } from "@/lib/types";
+import type { AvailabilityRule, BlockedTime, Location, ManualSession } from "@/lib/types";
 import { SKILL_LEVELS } from "@/lib/validation";
+import { AddSessionForm } from "./AddSessionForm";
 import { LinkButton, useSaver, SaveMessage } from "./ui";
 
 type View = "week" | "month";
@@ -67,6 +70,7 @@ export function CalendarTab() {
   const [view, setView] = useState<View>("week");
   const [anchor, setAnchor] = useState(today);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const range =
     view === "week"
@@ -75,6 +79,10 @@ export function CalendarTab() {
 
   const bookings = useAsync(
     () => getBookings({ fromDate: range.from, toDate: range.to }),
+    [range.from, range.to, version],
+  );
+  const manual = useAsync(
+    () => getManualSessions({ fromDate: range.from, toDate: range.to }),
     [range.from, range.to, version],
   );
   const meta = useAsync(
@@ -101,14 +109,19 @@ export function CalendarTab() {
     const d = toLocalDate(new Date(b.booking.start));
     byDay.set(d, [...(byDay.get(d) ?? []), b]);
   }
+  const manualByDay = new Map<string, ManualSession[]>();
+  for (const m of manual.data ?? []) {
+    const d = toLocalDate(new Date(m.start));
+    manualByDay.set(d, [...(manualByDay.get(d) ?? []), m]);
+  }
   const days = Array.from({ length: view === "week" ? 7 : dayCount(range.from, range.to) }, (_, i) =>
     addDays(range.from, i),
   );
+  const inView = (start: string) =>
+    view === "week" || toLocalDate(new Date(start)).slice(0, 7) === anchor.slice(0, 7);
   const inRangeCount =
-    view === "week"
-      ? (bookings.data?.length ?? 0)
-      : (bookings.data ?? []).filter((b) => toLocalDate(new Date(b.booking.start)).slice(0, 7) === anchor.slice(0, 7))
-          .length;
+    (bookings.data ?? []).filter((b) => inView(b.booking.start)).length +
+    (manual.data ?? []).filter((m) => inView(m.start)).length;
 
   return (
     <div>
@@ -145,7 +158,10 @@ export function CalendarTab() {
             {rangeLabel(view, anchor)}
           </h2>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <Button size="sm" onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
+            {adding ? "Close" : "+ Add session"}
+          </Button>
           <p className="text-sm text-fg-muted">
             {bookings.loading ? "…" : inRangeCount} {inRangeCount === 1 ? "session" : "sessions"}
           </p>
@@ -168,19 +184,45 @@ export function CalendarTab() {
         </div>
       </div>
 
-      {bookings.error && (
+      {adding && meta.data && (
         <div className="mt-6">
-          <Alert title="Couldn't load bookings">Please refresh the page.</Alert>
+          <AddSessionForm
+            locations={meta.data.locations}
+            initialDate={selectedDay && selectedDay >= today ? selectedDay : today}
+            onCancel={() => setAdding(false)}
+            onSaved={(date) => {
+              // Show the week/day the session was added to.
+              setAnchor(date);
+              if (view === "month") setSelectedDay(date);
+            }}
+          />
         </div>
       )}
-      {!bookings.data || !meta.data ? (
+
+      {(bookings.error || manual.error) && (
+        <div className="mt-6">
+          <Alert title="Couldn't load bookings">
+            Please refresh the page.
+            {manual.error &&
+              " If this keeps happening, the admin_sessions table may not exist yet: run supabase/add-admin-sessions.sql in the Supabase SQL Editor."}
+          </Alert>
+        </div>
+      )}
+      {!bookings.data || !meta.data || (!manual.data && !manual.error) ? (
         <div role="status" className="mt-8 flex items-center gap-3 text-fg-muted">
           <Spinner /> Loading calendar…
         </div>
       ) : view === "week" ? (
         <div className="mt-6 grid gap-px border border-line bg-line lg:grid-cols-7">
           {days.map((d) => (
-            <DayColumn key={d} date={d} today={today} bookings={byDay.get(d) ?? []} {...meta.data!} />
+            <DayColumn
+              key={d}
+              date={d}
+              today={today}
+              bookings={byDay.get(d) ?? []}
+              manual={manualByDay.get(d) ?? []}
+              {...meta.data!}
+            />
           ))}
         </div>
       ) : (
@@ -195,7 +237,7 @@ export function CalendarTab() {
               </div>
             ))}
             {days.map((d) => {
-              const list = byDay.get(d) ?? [];
+              const count = (byDay.get(d)?.length ?? 0) + (manualByDay.get(d)?.length ?? 0);
               const inMonth = d.slice(0, 7) === anchor.slice(0, 7);
               const open = meta.data!.locations.some(
                 (l) => l.active && openWindowsForDate(meta.data!.rules, l.id, d).length > 0,
@@ -223,16 +265,16 @@ export function CalendarTab() {
                   >
                     {Number(d.slice(8))}
                   </span>
-                  {list.length > 0 ? (
+                  {count > 0 ? (
                     <span className="mt-auto bg-primary/20 px-1.5 py-0.5 text-[0.65rem] font-semibold text-primary">
-                      {list.length}
-                      <span className="sr-only sm:not-sr-only"> {list.length === 1 ? "session" : "sessions"}</span>
+                      {count}
+                      <span className="sr-only sm:not-sr-only"> {count === 1 ? "session" : "sessions"}</span>
                     </span>
                   ) : (
                     <span className="sr-only">0 sessions</span>
                   )}
                   {open && <span className="sr-only">, open for booking</span>}
-                  {open && list.length === 0 && <span aria-hidden="true" className="mt-auto h-1 w-4 bg-line-strong" />}
+                  {open && count === 0 && <span aria-hidden="true" className="mt-auto h-1 w-4 bg-line-strong" />}
                 </button>
               );
             })}
@@ -247,6 +289,7 @@ export function CalendarTab() {
                 date={selectedDay}
                 today={today}
                 bookings={byDay.get(selectedDay) ?? []}
+                manual={manualByDay.get(selectedDay) ?? []}
                 {...meta.data}
                 expanded
               />
@@ -268,6 +311,7 @@ function DayColumn({
   date,
   today,
   bookings,
+  manual,
   rules,
   locations,
   blocked,
@@ -276,6 +320,7 @@ function DayColumn({
   date: string;
   today: string;
   bookings: BookingDetail[];
+  manual: ManualSession[];
   rules: AvailabilityRule[];
   locations: Location[];
   blocked: BlockedTime[];
@@ -324,13 +369,20 @@ function DayColumn({
       )}
 
       <ul className="mt-3 space-y-2">
-        {bookings.map((b) => (
-          <li key={b.booking.id}>
-            <BookingCard detail={b} />
-          </li>
-        ))}
+        {[
+          ...bookings.map((b) => ({ start: b.booking.start, key: b.booking.id, card: <BookingCard detail={b} /> })),
+          ...manual.map((m) => ({
+            start: m.start,
+            key: m.id,
+            card: <ManualSessionCard session={m} locations={locations} />,
+          })),
+        ]
+          .sort((a, b) => a.start.localeCompare(b.start))
+          .map((item) => (
+            <li key={item.key}>{item.card}</li>
+          ))}
       </ul>
-      {bookings.length === 0 && <p className="mt-3 text-xs text-fg-subtle">No sessions</p>}
+      {bookings.length + manual.length === 0 && <p className="mt-3 text-xs text-fg-subtle">No sessions</p>}
     </div>
   );
 }
@@ -429,6 +481,49 @@ function BookingCard({ detail }: { detail: BookingDetail }) {
             <SaveMessage message={saver.message} />
           </div>
         )}
+      </div>
+    </details>
+  );
+}
+
+/** A session Derrick added himself: no payment, can be removed. */
+function ManualSessionCard({ session, locations }: { session: ManualSession; locations: Location[] }) {
+  const saver = useSaver();
+  const gym = session.locationId ? locations.find((l) => l.id === session.locationId) : null;
+  const where = gym?.name ?? session.otherLocation ?? "Gym";
+  return (
+    <details className="group border-l-2 border-fg-muted bg-surface-raised">
+      <summary className="cursor-pointer list-none p-2.5 marker:hidden [&::-webkit-details-marker]:hidden">
+        <span className="block text-xs font-semibold text-primary">
+          {formatTime(session.start)}–{formatTime(session.end)}
+        </span>
+        <span className="block truncate text-sm font-semibold">{session.athleteName}</span>
+        <span className="block truncate text-[0.7rem] text-fg-muted">{gym ? shortGym(gym.name) : where}</span>
+        <span className="mt-1.5 inline-block bg-canvas-alt px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-[0.14em] text-fg-subtle">
+          Added by you
+        </span>
+      </summary>
+      <div className="space-y-3 border-t border-line p-3 text-xs text-fg-muted">
+        <p className="font-semibold text-fg">{where}</p>
+        {session.notes && <p className="whitespace-pre-line italic">“{session.notes}”</p>}
+        <div className="flex flex-col gap-1 pt-1">
+          <LinkButton
+            tone="danger"
+            label={`Remove session for ${session.athleteName}`}
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Remove ${session.athleteName}'s session on ${formatDateString(toLocalDate(new Date(session.start)))} at ${formatTime(session.start)}? The time opens up for online booking again.`,
+                )
+              ) {
+                void saver.run(() => deleteManualSession(session.id));
+              }
+            }}
+          >
+            Remove session
+          </LinkButton>
+          <SaveMessage message={saver.message} />
+        </div>
       </div>
     </details>
   );

@@ -14,7 +14,7 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { getAvailableSlots as computeSlots, lastBookableDate } from "@/lib/availability";
 import { supabase } from "@/lib/supabase";
-import { addDays, isValidDate, timeToMinutes, toLocalDate, zonedTimeToUtc } from "@/lib/time";
+import { addDays, formatTime, isValidDate, timeToMinutes, toLocalDate, zonedTimeToUtc } from "@/lib/time";
 import type {
   Athlete,
   AvailabilityRule,
@@ -24,6 +24,7 @@ import type {
   Customer,
   GymRequest,
   Location,
+  ManualSession,
   Package,
   Purchase,
   SessionCredit,
@@ -805,4 +806,108 @@ export async function setGymRequestStatus(id: string, status: GymRequest["status
 export async function deleteGymRequest(id: string): Promise<void> {
   mustChange(await supabase().from("gym_requests").delete().eq("id", id).select());
   changed();
+}
+
+// ======================================================== manual sessions
+
+type ManualSessionRow = {
+  id: string;
+  athlete_name: string;
+  location_id: string | null;
+  other_location: string | null;
+  start_at: string;
+  end_at: string;
+  notes: string | null;
+  created_at: string;
+};
+
+const toManualSession = (r: ManualSessionRow): ManualSession => ({
+  id: r.id,
+  athleteName: r.athlete_name,
+  locationId: r.location_id,
+  otherLocation: r.other_location,
+  start: iso(r.start_at),
+  end: iso(r.end_at),
+  notes: r.notes,
+  createdAt: r.created_at,
+});
+
+/** Sessions Derrick added himself, starting in these days (Boise time). Derrick only. */
+export async function getManualSessions(range: { fromDate: string; toDate: string }): Promise<ManualSession[]> {
+  const { from, to } = dayRange(range.fromDate, range.toDate);
+  const rows = must(
+    await supabase().from("admin_sessions").select("*").gte("start_at", from).lt("start_at", to).order("start_at"),
+  );
+  return (rows as ManualSessionRow[]).map(toManualSession);
+}
+
+export type ManualSessionInput = {
+  athleteName: string;
+  locationId: string | null;
+  otherLocation: string | null;
+  start: string;
+  end: string;
+  notes?: string;
+};
+
+export async function addManualSession(input: ManualSessionInput): Promise<ManualSession> {
+  const name = input.athleteName.trim();
+  const other = input.otherLocation?.trim() || null;
+  if (name.length < 1) throw new DataError("VALIDATION", "Enter the athlete's name.");
+  if (!input.locationId && !other) throw new DataError("VALIDATION", "Choose a gym or type in where it is.");
+  if (!(Date.parse(input.end) > Date.parse(input.start))) throw new DataError("VALIDATION", "The session must end after it starts.");
+  const row: ManualSessionRow = must(
+    await supabase()
+      .from("admin_sessions")
+      .insert({
+        athlete_name: name,
+        location_id: input.locationId,
+        other_location: input.locationId ? null : other,
+        start_at: input.start,
+        end_at: input.end,
+        notes: input.notes?.trim() || null,
+      })
+      .select()
+      .single(),
+  );
+  changed();
+  return toManualSession(row);
+}
+
+export async function deleteManualSession(id: string): Promise<void> {
+  mustChange(await supabase().from("admin_sessions").delete().eq("id", id).select());
+  changed();
+}
+
+/**
+ * What else is on the calendar between start and end: online bookings,
+ * sessions Derrick added, and time off. Used to warn before adding a session.
+ */
+export async function findCalendarConflicts(start: string, end: string): Promise<string[]> {
+  const db = supabase();
+  const [bookings, manual, blocks] = await Promise.all([
+    db
+      .from("bookings")
+      .select("start_at, end_at, status, hold_expires_at, booking_athletes(athletes(name))")
+      .neq("status", "cancelled")
+      .lt("start_at", end)
+      .gt("end_at", start),
+    db.from("admin_sessions").select("athlete_name, start_at, end_at").lt("start_at", end).gt("end_at", start),
+    db.from("blocked_times").select("reason, start_at, end_at").lt("start_at", end).gt("end_at", start),
+  ]);
+  const when = (s: string, e: string) => `${formatTime(s)}–${formatTime(e)}`;
+  type B = { start_at: string; end_at: string; status: Booking["status"]; hold_expires_at: string | null; booking_athletes: { athletes: { name: string } | null }[] };
+  const out: string[] = [];
+  for (const b of must(bookings) as unknown as B[]) {
+    if (b.status === "pending" && b.hold_expires_at && Date.parse(b.hold_expires_at) < Date.now()) continue;
+    const names = b.booking_athletes.map((a) => a.athletes?.name).filter(Boolean).join(", ") || "an athlete";
+    out.push(`Online booking: ${names}, ${when(b.start_at, b.end_at)}`);
+  }
+  for (const m of must(manual) as { athlete_name: string; start_at: string; end_at: string }[]) {
+    out.push(`Session you added: ${m.athlete_name}, ${when(m.start_at, m.end_at)}`);
+  }
+  for (const t of must(blocks) as { reason: string | null; start_at: string; end_at: string }[]) {
+    out.push(`Time off${t.reason ? ` (${t.reason})` : ""}`);
+  }
+  return out;
 }
