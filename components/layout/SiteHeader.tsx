@@ -37,18 +37,29 @@ function NavLink({
     );
   };
 
+  const content = (
+    <>
+      {item.label}
+      {item.tag && (
+        <span className="ml-2 inline-flex items-center border border-line-strong px-1.5 py-0.5 align-middle font-sans text-[0.625rem] font-semibold uppercase leading-none tracking-[0.12em] text-fg-subtle">
+          {item.tag}
+        </span>
+      )}
+    </>
+  );
+
   // THE CODE is a separate static site: use a plain <a> so the browser
   // does a full page load instead of client-side routing.
   if (item.external) {
     return (
       <a href={item.href} className={className} onClick={onClick}>
-        {item.label}
+        {content}
       </a>
     );
   }
   return (
     <Link href={item.href} className={className} onClick={(e) => handleClick(e)}>
-      {item.label}
+      {content}
     </Link>
   );
 }
@@ -113,7 +124,7 @@ export function SiteHeader() {
 
   // Close the menu if the screen grows to desktop width.
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 64rem)");
+    const mq = window.matchMedia("(min-width: 80rem)");
     const onChange = () => mq.matches && setOpen(false);
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
@@ -132,13 +143,13 @@ export function SiteHeader() {
         <Logo onClick={close} />
 
         {/* Desktop nav */}
-        <nav aria-label="Main" className="hidden lg:block">
-          <ul className="flex items-center gap-8">
+        <nav aria-label="Main" className="hidden xl:block">
+          <ul className="flex items-center gap-7">
             {NAV_ITEMS.map((item) => (
               <li key={item.label}>
                 <NavLink
                   item={item}
-                  className="py-2 text-sm text-fg-muted transition-colors duration-150 hover:text-fg"
+                  className="whitespace-nowrap py-2 text-sm text-fg-muted transition-colors duration-150 hover:text-fg"
                 />
               </li>
             ))}
@@ -156,7 +167,7 @@ export function SiteHeader() {
           <button
             ref={toggleRef}
             type="button"
-            className="relative grid h-10 w-10 place-items-center text-fg lg:hidden"
+            className="relative grid h-10 w-10 place-items-center text-fg xl:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -188,7 +199,7 @@ export function SiteHeader() {
         id="mobile-menu"
         ref={panelRef}
         hidden={!open}
-        className="h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line bg-canvas lg:hidden"
+        className="h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line bg-canvas xl:hidden"
       >
         <nav aria-label="Mobile" className="container-site flex h-full flex-col py-8">
           <ul className="flex flex-col">

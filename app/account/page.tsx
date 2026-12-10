@@ -3,7 +3,7 @@ import { AccountApp } from "@/components/account/AccountApp";
 
 export const metadata: Metadata = {
   title: "My Account",
-  description: "Your remaining training sessions and upcoming bookings with Coach Derrick.",
+  description: "Your remaining training sessions and upcoming bookings with Derrick Brown Basketball.",
   robots: { index: false },
 };
 

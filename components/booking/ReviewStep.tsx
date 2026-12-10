@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { forwardRef, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Alert, Spinner } from "@/components/ui/form";
@@ -47,11 +48,19 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
   ref,
 ) {
   const [paying, setPaying] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [agreeError, setAgreeError] = useState(false);
+  const agreeRef = useRef<HTMLInputElement>(null);
   const [failure, setFailure] = useState<Extract<CheckoutSessionResult, { status: "error" }> | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const per = perSessionLabel(pkg);
 
   const pay = async () => {
+    if (!agreed) {
+      setAgreeError(true);
+      agreeRef.current?.focus();
+      return;
+    }
     setPaying(true);
     setFailure(null);
     const result = await createCheckoutSession({
@@ -69,6 +78,7 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
         skillLevel: a.skillLevel || "beginner",
       })),
       notes: details.notes,
+      agreedToPolicies: true,
     });
 
     if (result.status === "redirect") {
@@ -160,7 +170,37 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
         </div>
       </div>
 
-      <div className="mt-10 flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-8">
+        <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-fg">
+          <input
+            ref={agreeRef}
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => {
+              setAgreed(e.target.checked);
+              if (e.target.checked) setAgreeError(false);
+            }}
+            aria-invalid={agreeError || undefined}
+            aria-describedby={agreeError ? "agree-error" : undefined}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
+          />
+          <span>
+            I agree to the{" "}
+            <Link href="/policies" target="_blank" className="underline underline-offset-4 hover:text-primary">
+              booking policies and liability waiver
+              <span className="sr-only"> (opens in a new tab)</span>
+            </Link>
+            . All sales are final; no refunds are issued on unused sessions.
+          </span>
+        </label>
+        {agreeError && (
+          <p id="agree-error" className="mt-2 text-sm text-danger">
+            Please tick the box to agree to the policies before paying.
+          </p>
+        )}
+      </div>
+
+      <div className="mt-8 flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
         <Button variant="ghost" onClick={onBack} disabled={paying}>
           ← Back
         </Button>

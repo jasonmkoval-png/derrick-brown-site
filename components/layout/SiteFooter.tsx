@@ -31,6 +31,7 @@ export function SiteFooter() {
                 {item.external ? (
                   <a href={item.href} className={linkClass}>
                     {item.label}
+                    {item.tag && <span className="text-fg-subtle"> ({item.tag.toLowerCase()})</span>}
                   </a>
                 ) : (
                   <Link href={item.href} className={linkClass}>
@@ -42,6 +43,11 @@ export function SiteFooter() {
             <li>
               <Link href="/account" className={linkClass}>
                 My account
+              </Link>
+            </li>
+            <li>
+              <Link href="/policies" className={linkClass}>
+                Booking policies
               </Link>
             </li>
             <li>
@@ -66,7 +72,6 @@ export function SiteFooter() {
               </a>
             </li>
           </ul>
-          <AdminLink className="mt-6 inline-flex h-9 items-center border border-line-strong px-4 text-sm font-medium text-fg transition-colors duration-150 hover:border-fg" />
         </div>
       </div>
 
@@ -84,6 +89,8 @@ export function SiteFooter() {
             >
               Jason Koval
             </a>
+            <span className="mx-2" aria-hidden="true">·</span>
+            <AdminLink className="underline decoration-line-strong underline-offset-4 transition-colors duration-150 hover:text-fg" />
           </p>
           <p>Boise · Meridian · Kuna · Idaho</p>
         </div>

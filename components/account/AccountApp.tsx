@@ -457,7 +457,7 @@ function UpcomingRow({
                 uid: `${booking.id}@coach-derrick`,
                 start: booking.start,
                 end: booking.end,
-                title: `Basketball training with Coach Derrick${pkg ? ` (${pkg.name})` : ""}`,
+                title: `Basketball training with Derrick Brown${pkg ? ` (${pkg.name})` : ""}`,
                 location: location ? `${location.name}, ${fullAddress(location)}` : undefined,
               })
             }

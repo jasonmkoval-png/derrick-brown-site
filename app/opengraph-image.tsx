@@ -5,7 +5,7 @@ import { ImageResponse } from "next/og";
 // Link-preview image for social media and messages (all pages).
 // TODO: once Derrick has photos, consider a photo background here.
 
-export const alt = "Coach Derrick: basketball skills training in Boise & Meridian, Idaho";
+export const alt = "Derrick Brown Basketball: skills training in Boise, Meridian & Kuna, Idaho";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -47,19 +47,16 @@ export default async function OpengraphImage() {
               fontSize: 34,
             }}
           >
-            CD
+            DB
           </div>
           <div style={{ display: "flex", fontSize: 40, letterSpacing: 2, textTransform: "uppercase" }}>
-            Coach&nbsp;<span style={{ color: "#fafafa" }}>Derrick</span>
+            Derrick Brown Basketball
           </div>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", fontSize: 124, lineHeight: 0.95, textTransform: "uppercase" }}>
-            Build your game
-          </div>
-          <div style={{ display: "flex", fontSize: 124, lineHeight: 0.95, textTransform: "uppercase", color: "#fafafa" }}>
-            from the ground up
+          <div style={{ display: "flex", fontSize: 148, lineHeight: 0.95, textTransform: "uppercase" }}>
+            Elevate your game.
           </div>
         </div>
 
@@ -75,8 +72,8 @@ export default async function OpengraphImage() {
             paddingTop: 28,
           }}
         >
-          <span>Skills training · Boise &amp; Meridian, Idaho</span>
-          <span style={{ color: "#fafafa" }}>Feet · Hands · Mind</span>
+          <span>Skills training · Boise, Meridian &amp; Kuna</span>
+          <span style={{ color: "#fafafa" }}>Book online</span>
         </div>
       </div>
     ),

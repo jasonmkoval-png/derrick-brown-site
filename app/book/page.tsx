@@ -4,12 +4,12 @@ import { BookingFlow, BookingSkeleton } from "@/components/booking/BookingFlow";
 
 export const metadata: Metadata = {
   title: "Book a Session",
-  description: "Choose a package, gym and time for in-person basketball training with Coach Derrick in Boise and Meridian.",
+  description: "Choose a package, gym and time for in-person basketball training with Derrick Brown in Boise, Meridian and Kuna.",
   alternates: { canonical: "/book" },
   openGraph: {
     url: "/book",
-    title: "Book a Session | Coach Derrick",
-    description: "Choose a package, gym and time for in-person basketball training in Boise and Meridian.",
+    title: "Book a Session | Derrick Brown Basketball",
+    description: "Choose a package, gym and time for in-person basketball training in Boise, Meridian and Kuna.",
   },
 };
 

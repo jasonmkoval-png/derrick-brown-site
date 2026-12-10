@@ -22,6 +22,7 @@ import type {
   Booking,
   BookingSettings,
   Customer,
+  GymRequest,
   Location,
   Package,
   Purchase,
@@ -488,6 +489,8 @@ export type CheckoutInput = {
   customer: { name: string; email: string; phone: string };
   athletes: AthleteInput[];
   notes?: string;
+  /** The customer ticked "I agree to the booking policies" (see /policies). */
+  agreedToPolicies: boolean;
 };
 
 // Checkout itself runs on the server: see lib/payments.ts and lib/server/checkout.ts.
@@ -756,4 +759,50 @@ export async function getBooking(id: string): Promise<BookingDetail | null> {
     athletes: res.athletes.map(toAthlete),
     creditsRemaining: res.credits_remaining,
   };
+}
+
+// ---------------------------------------------------------------- gym requests
+
+type GymRequestRow = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  gym_name: string;
+  gym_address: string;
+  preferred_times: string | null;
+  notes: string | null;
+  status: GymRequest["status"];
+  created_at: string;
+};
+
+const toGymRequest = (r: GymRequestRow): GymRequest => ({
+  id: r.id,
+  name: r.name,
+  email: r.email,
+  phone: r.phone,
+  gymName: r.gym_name,
+  gymAddress: r.gym_address,
+  preferredTimes: r.preferred_times,
+  notes: r.notes,
+  status: r.status,
+  createdAt: r.created_at,
+});
+
+/** Requests to train at other gyms, newest first. Only Derrick can read these. */
+export async function getGymRequests(limit = 100): Promise<GymRequest[]> {
+  const rows = must(
+    await supabase().from("gym_requests").select("*").order("created_at", { ascending: false }).limit(limit),
+  );
+  return (rows as GymRequestRow[]).map(toGymRequest);
+}
+
+export async function setGymRequestStatus(id: string, status: GymRequest["status"]): Promise<void> {
+  mustChange(await supabase().from("gym_requests").update({ status }).eq("id", id).select());
+  changed();
+}
+
+export async function deleteGymRequest(id: string): Promise<void> {
+  mustChange(await supabase().from("gym_requests").delete().eq("id", id).select());
+  changed();
 }

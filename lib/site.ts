@@ -1,3 +1,4 @@
+import { SHOWN_FAQS } from "@/data/faq";
 import { SHOWN_TESTIMONIALS } from "@/data/testimonials";
 
 /**
@@ -5,11 +6,11 @@ import { SHOWN_TESTIMONIALS } from "@/data/testimonials";
  */
 
 export const SITE = {
-  name: "Coach Derrick",
+  name: "Derrick Brown Basketball",
   tagline: "", // Footer line under the logo; leave empty to hide it.
-  region: "Boise & Meridian, Idaho",
+  region: "Boise, Meridian & Kuna, Idaho",
   description:
-    "In-person basketball skills training in Boise and Meridian, Idaho. Footwork, shooting, ball handling and basketball IQ — built from the ground up.",
+    "In-person basketball skills training in Boise, Meridian and Kuna, Idaho. Footwork, shooting, ball handling and basketball IQ — built from the ground up.",
 } as const;
 
 /**
@@ -35,6 +36,8 @@ export type NavItem = {
   href: string;
   /** Plain <a> instead of Next <Link>: needed for THE CODE's static pages. */
   external?: boolean;
+  /** Small tag after the label, e.g. "Soon". Remove it when the page is ready. */
+  tag?: string;
 };
 
 export const NAV_ITEMS: NavItem[] = [
@@ -44,8 +47,10 @@ export const NAV_ITEMS: NavItem[] = [
   ...(SHOWN_TESTIMONIALS.length > 0 ? [{ label: "Testimonials", href: "/#testimonials" }] : []),
   { label: "Packages", href: "/#packages" },
   { label: "Locations", href: "/#locations" },
+  // Only listed when at least one FAQ has an answer (see data/faq.ts).
+  ...(SHOWN_FAQS.length > 0 ? [{ label: "FAQ", href: "/#faq" }] : []),
   { label: "Sign In", href: "/account" },
-  { label: "Virtual Programs (Coming Soon)", href: VIRTUAL_PROGRAMS_URL, external: true },
+  { label: "Virtual Programs", href: VIRTUAL_PROGRAMS_URL, external: true, tag: "Soon" },
 ];
 
 export const BOOK_HREF = "/book";

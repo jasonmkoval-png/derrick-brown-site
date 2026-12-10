@@ -10,12 +10,14 @@ import { AvailabilityTab } from "./AvailabilityTab";
 import { CalendarTab } from "./CalendarTab";
 import { LocationsTab } from "./LocationsTab";
 import { PaymentsTab } from "./PaymentsTab";
+import { RequestsTab } from "./RequestsTab";
 import { SettingsTab } from "./SettingsTab";
 import { TimeOffTab } from "./TimeOffTab";
 
 const TABS = [
   { id: "calendar", label: "Calendar", Component: CalendarTab },
   { id: "payments", label: "Payments", Component: PaymentsTab },
+  { id: "requests", label: "Requests", Component: RequestsTab },
   { id: "availability", label: "Availability", Component: AvailabilityTab },
   { id: "time-off", label: "Time off", Component: TimeOffTab },
   { id: "locations", label: "Locations", Component: LocationsTab },

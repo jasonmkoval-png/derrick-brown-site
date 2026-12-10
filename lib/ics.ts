@@ -45,7 +45,7 @@ export function buildIcs(e: CalendarEvent): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Coach Derrick//Training Booking//EN",
+    "PRODID:-//Derrick Brown Basketball//Training Booking//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",

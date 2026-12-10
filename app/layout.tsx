@@ -24,7 +24,7 @@ const mono = Geist_Mono({
   display: "swap",
 });
 
-const DEFAULT_TITLE = `${SITE.name} | Basketball Skills Training in Boise & Meridian`;
+const DEFAULT_TITLE = `${SITE.name} | Basketball Skills Training in Boise, Meridian & Kuna`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

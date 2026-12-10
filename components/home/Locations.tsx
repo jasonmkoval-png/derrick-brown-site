@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Section, SectionHeading } from "@/components/ui/primitives";
 import { directionsUrl } from "@/lib/format";
 import type { Location } from "@/lib/types";
@@ -41,6 +42,15 @@ export function Locations({ locations }: { locations: Location[] }) {
           </li>
         ))}
       </ul>
+      <p className="mt-10 text-fg-muted">
+        Want to train somewhere else, like your school gym?{" "}
+        <Link
+          href="/request-gym"
+          className="font-medium text-fg underline decoration-line-strong underline-offset-4 transition-colors duration-150 hover:decoration-fg"
+        >
+          Request a different gym
+        </Link>
+      </p>
     </Section>
   );
 }

@@ -1,4 +1,5 @@
 import { About } from "@/components/home/About";
+import { Faq } from "@/components/home/Faq";
 import { Approach } from "@/components/home/Approach";
 import { FinalCta } from "@/components/home/FinalCta";
 import { Hero } from "@/components/home/Hero";
@@ -32,6 +33,7 @@ export default async function HomePage() {
       <Packages packages={packages} />
       <HowItWorks />
       <Locations locations={locations} />
+      <Faq />
       <VirtualPrograms />
       <FinalCta />
     </>

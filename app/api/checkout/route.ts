@@ -8,7 +8,14 @@ import { parseCheckoutInput, signedInEmail, startCheckout } from "@/lib/server/c
  * { status: "error", code, message }.
  */
 export async function POST(request: NextRequest) {
-  const input = parseCheckoutInput(await request.json().catch(() => null));
+  const body = await request.json().catch(() => null);
+  if (body && typeof body === "object" && (body as Record<string, unknown>).agreedToPolicies !== true) {
+    return Response.json(
+      { status: "error", code: "INVALID", message: "Please agree to the booking policies before paying." },
+      { status: 400 },
+    );
+  }
+  const input = parseCheckoutInput(body);
   if (!input) {
     return Response.json(
       { status: "error", code: "INVALID", message: "Some booking details are missing. Please check the form and try again." },

@@ -10,7 +10,7 @@ export function Logo({ onClick }: { onClick?: () => void }) {
       >
         DB
       </span>
-      <span className="display text-xl leading-none tracking-[0.02em]">
+      <span className="display text-xl sm:whitespace-nowrap leading-none tracking-[0.02em]">
         Derrick Brown Basketball
         <span className="sr-only"> home</span>
       </span>

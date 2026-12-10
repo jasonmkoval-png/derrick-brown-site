@@ -173,3 +173,18 @@ export type Booking = {
 export function isExpiredHold(b: Pick<Booking, "status" | "holdExpiresAt">, now = Date.now()): boolean {
   return b.status === "pending" && !!b.holdExpiresAt && Date.parse(b.holdExpiresAt) <= now;
 }
+
+/** A visitor asking to train at a gym that isn't on the site (/request-gym). */
+export type GymRequest = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  gymName: string;
+  gymAddress: string;
+  preferredTimes: string | null;
+  notes: string | null;
+  /** new = not answered yet; handled = Derrick has dealt with it. */
+  status: "new" | "handled";
+  createdAt: string;
+};

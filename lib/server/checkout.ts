@@ -5,6 +5,7 @@ import type { CheckoutSessionResult } from "@/lib/payments";
 import { formatLongDate, formatTimeRange } from "@/lib/time";
 import type { SkillLevel } from "@/lib/types";
 import { NOTES_MAX } from "@/lib/validation";
+import { sendBookingEmails } from "./notify";
 import { stripe } from "./stripe";
 import { supabaseAdmin } from "./supabase-admin";
 
@@ -58,6 +59,7 @@ export function parseCheckoutInput(body: unknown): CheckoutInput | null {
   if (!packageId || !locationId || !start || Number.isNaN(Date.parse(start))) return null;
   if (name == null || email == null || phone == null || notes == null) return null;
   if (!Array.isArray(b.athletes) || b.athletes.length < 1 || b.athletes.length > 8) return null;
+  if (b.agreedToPolicies !== true) return null;
 
   const athletes: CheckoutInput["athletes"] = [];
   for (const a of b.athletes as Record<string, unknown>[]) {
@@ -67,7 +69,7 @@ export function parseCheckoutInput(body: unknown): CheckoutInput | null {
     if (aName == null || !Number.isInteger(age) || !SKILLS.includes(skill)) return null;
     athletes.push({ name: aName, age, skillLevel: skill });
   }
-  return { packageId, locationId, start, customer: { name, email, phone }, athletes, notes };
+  return { packageId, locationId, start, customer: { name, email, phone }, athletes, notes, agreedToPolicies: true };
 }
 
 /**
@@ -118,7 +120,10 @@ export async function confirmCheckout(purchaseId: string, stripeSessionId: strin
     p_stripe_checkout_session_id: stripeSessionId,
   });
   if (e) throw new Error(`confirm_checkout failed: ${e.message}`);
-  return data as ConfirmResult;
+  const r = data as ConfirmResult;
+  // First time this payment is confirmed (not a repeat from Stripe): send the emails.
+  if (r.result !== "already_paid") await sendBookingEmails(purchaseId, r.result === "slot_lost");
+  return r;
 }
 
 /** What the success and cancel pages learn about a Stripe checkout. */
@@ -252,7 +257,12 @@ export async function startCheckout(
         customer_email: held.email,
         // How the webhook finds the purchase again.
         client_reference_id: held.purchase_id,
-        metadata: { purchase_id: held.purchase_id, booking_id: held.booking_id },
+        // policies_accepted_at: when the customer ticked the policies box (kept on Stripe's record).
+        metadata: {
+          purchase_id: held.purchase_id,
+          booking_id: held.booking_id,
+          policies_accepted_at: new Date().toISOString(),
+        },
         payment_intent_data: { metadata: { purchase_id: held.purchase_id } },
         expires_at: Math.floor(Date.now() / 1000) + STRIPE_PAGE_MINUTES * 60,
         success_url: `${opts.origin}/book/confirmation?session_id={CHECKOUT_SESSION_ID}`,

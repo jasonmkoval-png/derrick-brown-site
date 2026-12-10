@@ -8,7 +8,7 @@ import { BOOK_HREF } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Testimonials",
-  description: "What athletes and parents say about training with Coach Derrick.",
+  description: "What athletes and parents say about training with Derrick Brown.",
 };
 
 /** Every testimonial, from data/testimonials.ts, in compact cards split into pages. */
