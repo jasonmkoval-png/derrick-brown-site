@@ -1,15 +1,11 @@
 import Link from "next/link";
+import { DbIcon } from "./DbIcon";
 
-/** Wordmark: a solid square mark plus the name. TODO: replace with Derrick's logo file if he has one. */
+/** Wordmark: the DB logo plus the name. */
 export function Logo({ onClick }: { onClick?: () => void }) {
   return (
     <Link href="/" onClick={onClick} className="flex items-center gap-3">
-      <span
-        aria-hidden="true"
-        className="grid h-8 w-8 place-items-center bg-fg font-display text-base font-semibold leading-none text-canvas"
-      >
-        DB
-      </span>
+      <DbIcon className="h-8 w-8 shrink-0" />
       <span className="display text-xl sm:whitespace-nowrap leading-none tracking-[0.02em]">
         Derrick Brown Basketball
         <span className="sr-only"> home</span>

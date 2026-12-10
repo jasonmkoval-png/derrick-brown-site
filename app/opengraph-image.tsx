@@ -1,6 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { DB_ICON_LETTERS, DB_ICON_SEAMS } from "@/components/layout/DbIcon";
+
+/** The DB logo as an image the generator can draw. */
+const DB_ICON_DATA_URI = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#000"/><g fill="none" stroke="#555" stroke-width="24">${DB_ICON_SEAMS.map((d) => `<path d="${d}"/>`).join("")}</g><path fill="#fff" d="${DB_ICON_LETTERS}"/></svg>`,
+)}`;
 
 // Link-preview image for social media and messages (all pages).
 // TODO: once Derrick has photos, consider a photo background here.
@@ -35,20 +41,7 @@ export default async function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 64,
-              height: 64,
-              border: "2px solid #fafafa",
-              color: "#fafafa",
-              fontSize: 34,
-            }}
-          >
-            DB
-          </div>
+          <img src={DB_ICON_DATA_URI} width={72} height={72} alt="" style={{ border: "2px solid #fafafa" }} />
           <div style={{ display: "flex", fontSize: 40, letterSpacing: 2, textTransform: "uppercase" }}>
             Derrick Brown Basketball
           </div>
