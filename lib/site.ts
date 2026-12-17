@@ -6,7 +6,7 @@ import { SHOWN_TESTIMONIALS } from "@/data/testimonials";
  */
 
 export const SITE = {
-  name: "Derrick Brown Basketball",
+  name: "The Code Performance",
   tagline: "", // Footer line under the logo; leave empty to hide it.
   region: "Boise, Meridian & Kuna, Idaho",
   description:
@@ -14,7 +14,7 @@ export const SITE = {
 } as const;
 
 /**
- * THE CODE (free virtual programs). Defaults to the copy served from this
+ * The Code: Virtual (free virtual programs). Defaults to the copy served from this
  * site's public/programs/ folder. Set NEXT_PUBLIC_VIRTUAL_PROGRAMS_URL to
  * point somewhere else (e.g. its own domain) without touching code.
  */
@@ -34,7 +34,7 @@ export const SITE_URL =
 export type NavItem = {
   label: string;
   href: string;
-  /** Plain <a> instead of Next <Link>: needed for THE CODE's static pages. */
+  /** Plain <a> instead of Next <Link>: needed for the virtual programs' static pages. */
   external?: boolean;
   /** Small tag after the label, e.g. "Soon". Remove it when the page is ready. */
   tag?: string;

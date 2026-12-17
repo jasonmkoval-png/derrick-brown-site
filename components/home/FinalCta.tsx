@@ -12,7 +12,7 @@ export function FinalCta() {
     <section
       aria-labelledby={QUOTE ? "cta-h" : undefined}
       aria-label={QUOTE ? undefined : "Book a session"}
-      className="on-dark py-16 sm:py-20"
+      className="on-dark border-t border-accent py-16 sm:py-20"
     >
       <div className="container-site text-center">
         <p className="eyebrow justify-center">The next step in your journey starts here</p>

@@ -1,17 +1,20 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { DB_ICON_LETTERS, DB_ICON_SEAMS } from "@/components/layout/DbIcon";
+import { LOGO_BALL, LOGO_FRAME, LOGO_GRADIENT, LOGO_LETTERS, LOGO_SILVER, LOGO_VIEWBOX } from "@/components/layout/logo-art";
+import { SITE } from "@/lib/site";
 
-/** The DB logo as an image the generator can draw. */
-const DB_ICON_DATA_URI = `data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#000"/><g fill="none" stroke="#555" stroke-width="24">${DB_ICON_SEAMS.map((d) => `<path d="${d}"/>`).join("")}</g><path fill="#fff" d="${DB_ICON_LETTERS}"/></svg>`,
+/** The logo as an image the generator can draw. */
+const { x, y, width, height } = LOGO_VIEWBOX;
+const { x1, y1, x2, y2, stops } = LOGO_GRADIENT;
+const LOGO_DATA_URI = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map((s) => `<stop offset="${s.offset}" stop-color="${s.color}"/>`).join("")}</linearGradient></defs><path fill="url(#g)" fill-rule="evenodd" d="${LOGO_BALL}"/><path fill="${LOGO_SILVER}" d="${LOGO_FRAME}"/><path fill="#fff" fill-rule="evenodd" d="${LOGO_LETTERS}"/></svg>`,
 )}`;
 
 // Link-preview image for social media and messages (all pages).
 // TODO: once Derrick has photos, consider a photo background here.
 
-export const alt = "Derrick Brown Basketball: skills training in Boise, Meridian & Kuna, Idaho";
+export const alt = `${SITE.name}: skills training in Boise, Meridian & Kuna, Idaho`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -34,21 +37,18 @@ export default async function OpengraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "72px 80px",
-          background: "#0a0a0a",
-          color: "#fafafa",
+          padding: "64px 80px",
+          background: "#000000",
+          color: "#ffffff",
           fontFamily: "Barlow Condensed",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          <img src={DB_ICON_DATA_URI} width={72} height={72} alt="" style={{ border: "2px solid #fafafa" }} />
-          <div style={{ display: "flex", fontSize: 40, letterSpacing: 2, textTransform: "uppercase" }}>
-            Derrick Brown Basketball
-          </div>
+        <div style={{ display: "flex" }}>
+          <img src={LOGO_DATA_URI} width={565} height={252} alt="" />
         </div>
 
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", fontSize: 148, lineHeight: 0.95, textTransform: "uppercase" }}>
+          <div style={{ display: "flex", fontSize: 128, lineHeight: 0.95, textTransform: "uppercase" }}>
             Elevate your game.
           </div>
         </div>
@@ -60,13 +60,13 @@ export default async function OpengraphImage() {
             fontSize: 30,
             letterSpacing: 4,
             textTransform: "uppercase",
-            color: "#b4b4b4",
-            borderTop: "1px solid rgba(255,255,255,0.16)",
+            color: LOGO_SILVER,
+            borderTop: "1px solid rgba(188,188,190,0.5)",
             paddingTop: 28,
           }}
         >
           <span>Skills training · Boise, Meridian &amp; Kuna</span>
-          <span style={{ color: "#fafafa" }}>Book online</span>
+          <span style={{ color: "#ffffff" }}>Book online</span>
         </div>
       </div>
     ),

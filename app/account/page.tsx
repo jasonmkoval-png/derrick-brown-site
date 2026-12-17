@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { AccountApp } from "@/components/account/AccountApp";
+import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "My Account",
-  description: "Your remaining training sessions and upcoming bookings with Derrick Brown Basketball.",
+  description: `Your remaining training sessions and upcoming bookings with ${SITE.name}.`,
   robots: { index: false },
 };
 

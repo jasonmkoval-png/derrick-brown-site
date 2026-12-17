@@ -13,10 +13,10 @@ const linkClass = "text-fg-muted transition-colors duration-150 hover:text-fg";
 
 export function SiteFooter() {
   return (
-    <footer className="on-dark border-t border-line">
+    <footer className="border-t border-accent bg-canvas">
       <div className="container-site grid gap-12 py-16 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
         <div>
-          <Logo />
+          <Logo className="h-20" />
           <p className="mt-6 max-w-xs text-sm leading-relaxed text-fg-muted">
             In-person basketball skills training in {SITE.region}.
           </p>

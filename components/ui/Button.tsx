@@ -11,7 +11,7 @@ const variants: Record<Variant, string> = {
   primary:
     "bg-primary text-on-primary hover:bg-primary-hover",
   secondary:
-    "border border-line-strong text-fg hover:border-fg hover:bg-surface-raised",
+    "border border-line-strong text-fg hover:border-accent hover:bg-surface-raised",
   ghost: "text-fg hover:text-fg-muted",
 };
 

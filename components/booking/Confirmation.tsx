@@ -301,7 +301,7 @@ function BookingDetails({ id }: { id: string }) {
             </li>
             <li>
               <p className="font-semibold">Keep working between sessions</p>
-              <p className="mt-1 text-sm text-fg-muted">Use THE CODE, Derrick&rsquo;s free virtual programs.</p>
+              <p className="mt-1 text-sm text-fg-muted">Use The Code: Virtual, Derrick&rsquo;s free virtual programs.</p>
             </li>
           </ol>
         </aside>

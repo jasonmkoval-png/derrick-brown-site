@@ -7,9 +7,9 @@ import "server-only";
  * Settings (in .env.local for your computer, and in Vercel for the live site):
  *   RESEND_API_KEY  Resend dashboard → API Keys. SERVER ONLY.
  *   EMAIL_FROM      Who emails come from, e.g.
- *                   "Derrick Brown Basketball <bookings@dbtraining.net>".
+ *                   "The Code Performance <bookings@dbtraining.net>".
  *                   Until a domain is verified in Resend, use
- *                   "Derrick Brown Basketball <onboarding@resend.dev>"
+ *                   "The Code Performance <onboarding@resend.dev>"
  *                   (Resend then only delivers to your own Resend account email).
  *   NOTIFY_EMAIL    Where Derrick's copies go. Defaults to the contact email.
  *

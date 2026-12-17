@@ -1,56 +1,60 @@
 @import "tailwindcss";
 
 /*
- * Coach Derrick design system
- * ---------------------------
- * White page, black type, like a coach's whiteboard. There is no color
- * accent: black is the accent, and solid black panels (.on-dark) carry
- * emphasis.
+ * Design system
+ * -------------
+ * Black page, white type, silver accent (all taken from the logo).
+ * Emphasis comes from a white panel (.on-light) or a raised dark gray
+ * panel (.on-dark).
  *
  * Two layers:
- * - Raw colors (black, white, gray-*) are named for what they are and
- *   never change.
+ * - Raw colors (black, white, silver, gray-*) are named for what they are
+ *   and never change.
  * - Role tokens (canvas, fg, primary, ...) say what a color is for and
  *   point at a raw color. Components only use roles, so .on-dark and
- *   .on-light can re-point them for a black or white panel.
+ *   .on-light can re-point them for a gray or white panel.
  */
 @theme {
   /* Raw colors */
   --color-white: #ffffff;
   --color-gray-50: #fafaf9;
-  --color-gray-100: #f5f5f4;
   --color-gray-150: #efefee;
-  --color-gray-250: #dcdcdc;
   --color-gray-350: #b4b4b4;
-  --color-gray-500: #8c8c8c;
+  --color-gray-450: #9c9c9c;
   --color-gray-600: #6b6b6b;
   --color-gray-700: #4f4f4f;
-  --color-gray-850: #2a2a2a;
-  --color-gray-900: #1f1f1f;
+  --color-gray-800: #323232;
+  --color-gray-850: #262626;
+  --color-gray-900: #1c1c1c;
   --color-gray-950: #141414;
-  --color-black: #0a0a0a;
+  --color-gray-975: #0c0c0c;
+  --color-black: #000000;
+  --color-silver: #bcbcbe;                    /* the logo's frame */
 
   /* Surfaces */
-  --color-canvas: var(--color-white);         /* page background */
-  --color-canvas-alt: var(--color-gray-100);  /* alternating sections */
-  --color-surface: var(--color-gray-50);      /* cards, inputs */
-  --color-surface-raised: var(--color-gray-150); /* hover, selected */
-  --color-line: color-mix(in srgb, var(--color-black) 10%, transparent);
-  --color-line-strong: color-mix(in srgb, var(--color-black) 22%, transparent);
+  --color-canvas: var(--color-black);         /* page background */
+  --color-canvas-alt: var(--color-gray-975);  /* alternating sections */
+  --color-surface: var(--color-gray-950);     /* cards, inputs */
+  --color-surface-raised: var(--color-gray-850); /* hover, selected */
+  --color-line: color-mix(in srgb, var(--color-silver) 24%, transparent);
+  --color-line-strong: color-mix(in srgb, var(--color-silver) 52%, transparent);
 
   /* Text */
-  --color-fg: var(--color-black);             /* primary text */
-  --color-fg-muted: var(--color-gray-700);    /* secondary text, 8.3:1 on white */
-  --color-fg-subtle: var(--color-gray-600);   /* meta and captions, 5.3:1 on white */
+  --color-fg: var(--color-white);             /* primary text */
+  --color-fg-muted: var(--color-gray-350);    /* secondary text, 10:1 on black */
+  --color-fg-subtle: var(--color-gray-450);   /* meta and captions, 7.6:1 on black */
 
-  /* Primary action: black button, white text */
-  --color-primary: var(--color-black);
-  --color-primary-hover: var(--color-gray-850);
-  --color-on-primary: var(--color-white);
+  /* Accent: small labels, dividers, hovers. 11:1 on black */
+  --color-accent: var(--color-silver);
 
-  /* Feedback */
-  --color-danger: #c62828;
-  --color-success: #15803d;
+  /* Primary action: white button, black text, silver on hover */
+  --color-primary: var(--color-white);
+  --color-primary-hover: var(--color-silver);
+  --color-on-primary: var(--color-black);
+
+  /* Feedback: light enough to read on black */
+  --color-danger: #f87171;
+  --color-success: #4ade80;
 
   --font-display: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
@@ -60,40 +64,33 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/*
- * Black panels. The roles re-point to the dark end of the ramp, so
- * components written for the white page work on black unchanged.
- */
+/* Raised dark gray panels: every surface moves one step up from the black page. */
 .on-dark {
-  --color-canvas: var(--color-black);
-  --color-canvas-alt: var(--color-black);
-  --color-surface: var(--color-gray-950);
-  --color-surface-raised: var(--color-gray-900);
-  --color-line: color-mix(in srgb, var(--color-white) 12%, transparent);
-  --color-line-strong: color-mix(in srgb, var(--color-white) 26%, transparent);
-  --color-fg: var(--color-gray-50);
-  --color-fg-muted: var(--color-gray-350);
-  --color-fg-subtle: var(--color-gray-500);
-  --color-primary: var(--color-gray-50);
-  --color-primary-hover: var(--color-gray-250);
-  --color-on-primary: var(--color-black);
+  --color-canvas: var(--color-gray-950);
+  --color-canvas-alt: var(--color-gray-950);
+  --color-surface: var(--color-gray-900);
+  --color-surface-raised: var(--color-gray-800);
   background-color: var(--color-canvas);
   color: var(--color-fg);
 }
 
-/* A white card placed inside a black panel returns to the page roles. */
+/* White panels: the strongest emphasis on the black page. */
 .on-light {
   --color-canvas: var(--color-white);
+  --color-canvas-alt: var(--color-white);
   --color-surface: var(--color-gray-50);
   --color-surface-raised: var(--color-gray-150);
-  --color-line: color-mix(in srgb, var(--color-black) 10%, transparent);
-  --color-line-strong: color-mix(in srgb, var(--color-black) 22%, transparent);
+  --color-line: color-mix(in srgb, var(--color-black) 12%, transparent);
+  --color-line-strong: color-mix(in srgb, var(--color-black) 46%, transparent);
   --color-fg: var(--color-black);
   --color-fg-muted: var(--color-gray-700);
   --color-fg-subtle: var(--color-gray-600);
+  --color-accent: var(--color-gray-600);
   --color-primary: var(--color-black);
-  --color-primary-hover: var(--color-gray-850);
+  --color-primary-hover: var(--color-gray-800);
   --color-on-primary: var(--color-white);
+  --color-danger: #c62828;
+  --color-success: #15803d;
   background-color: var(--color-canvas);
   color: var(--color-fg);
 }
@@ -146,7 +143,7 @@
 
   /* Small label above headings */
   .eyebrow {
-    @apply inline-flex items-center gap-3 text-sm font-medium text-fg-subtle;
+    @apply inline-flex items-center gap-3 text-sm font-medium text-accent;
   }
 
   /* Clipboard numbering: 01, 02, 03 */

@@ -213,7 +213,7 @@ export function SiteHeader() {
               </li>
             ))}
           </ul>
-          <ButtonLink href={BOOK_HREF} size="lg" arrow className="mt-10 w-full" onClick={close}>
+          <ButtonLink href={BOOK_HREF} size="lg" arrow className="mt-10 w-full shrink-0" onClick={close}>
             Book a session
           </ButtonLink>
         </nav>

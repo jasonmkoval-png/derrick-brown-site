@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BookingFlow, BookingSkeleton } from "@/components/booking/BookingFlow";
+import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Book a Session",
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/book" },
   openGraph: {
     url: "/book",
-    title: "Book a Session | Derrick Brown Basketball",
+    title: `Book a Session | ${SITE.name}`,
     description: "Choose a package, gym and time for in-person basketball training in Boise, Meridian and Kuna.",
   },
 };

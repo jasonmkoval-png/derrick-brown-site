@@ -1,15 +1,28 @@
 import Link from "next/link";
-import { DbIcon } from "./DbIcon";
+import { useId } from "react";
+import { SITE } from "@/lib/site";
+import { LOGO_BALL, LOGO_FRAME, LOGO_GRADIENT, LOGO_LETTERS, LOGO_SILVER, LOGO_VIEWBOX } from "./logo-art";
 
-/** Wordmark: the DB logo plus the name. */
-export function Logo({ onClick }: { onClick?: () => void }) {
+/** The logo, linking home. It already contains the name, so there is no text beside it. */
+export function Logo({ onClick, className = "h-12" }: { onClick?: () => void; className?: string }) {
+  const gradientId = useId();
+  const { x, y, width, height } = LOGO_VIEWBOX;
+  const { stops, ...direction } = LOGO_GRADIENT;
   return (
-    <Link href="/" onClick={onClick} className="flex items-center gap-3">
-      <DbIcon className="h-8 w-8 shrink-0" />
-      <span className="display text-xl sm:whitespace-nowrap leading-none tracking-[0.02em]">
-        Derrick Brown Basketball
-        <span className="sr-only"> home</span>
-      </span>
+    <Link href="/" onClick={onClick} className="inline-block shrink-0">
+      <svg viewBox={`${x} ${y} ${width} ${height}`} aria-hidden="true" className={`block w-auto ${className}`}>
+        <defs>
+          <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" {...direction}>
+            {stops.map((s) => (
+              <stop key={s.offset} offset={s.offset} stopColor={s.color} />
+            ))}
+          </linearGradient>
+        </defs>
+        <path fill={`url(#${gradientId})`} fillRule="evenodd" d={LOGO_BALL} />
+        <path fill={LOGO_SILVER} d={LOGO_FRAME} />
+        <path fill="#fff" fillRule="evenodd" d={LOGO_LETTERS} />
+      </svg>
+      <span className="sr-only">{SITE.name} home</span>
     </Link>
   );
 }

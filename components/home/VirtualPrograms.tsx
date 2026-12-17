@@ -15,7 +15,7 @@ export function VirtualPrograms() {
               Keep working between sessions
             </h2>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-fg-muted">
-              Derrick&rsquo;s training programs are free online at THE CODE: guided plans,
+              Derrick&rsquo;s training programs are free online at The Code: Virtual — guided plans,
               self-paced pathways and a searchable drill library you can use at home or at the gym.
             </p>
           </div>
@@ -28,7 +28,7 @@ export function VirtualPrograms() {
               ))}
               <li className="px-1 text-sm text-fg-subtle">+ more in development</li>
             </ul>
-            <ButtonLink href={VIRTUAL_PROGRAMS_URL} external size="lg" arrow className="mt-8 w-full sm:w-auto">
+            <ButtonLink href={VIRTUAL_PROGRAMS_URL} external size="lg" arrow className="mt-8 w-full max-sm:h-auto max-sm:whitespace-normal max-sm:py-3 sm:w-auto">
               Explore virtual programs *IN PROGRESS*
             </ButtonLink>
           </div>

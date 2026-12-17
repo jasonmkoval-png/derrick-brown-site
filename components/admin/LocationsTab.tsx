@@ -89,7 +89,7 @@ function LocationRow({
   const saver = useSaver();
   return (
     <li
-      className={`flex flex-wrap items-start justify-between gap-4 border border-line bg-canvas-alt p-5 ${l.active ? "" : "opacity-70"}`}
+      className={`flex flex-wrap items-start justify-between gap-4 border border-line bg-canvas-alt p-5 ${l.active ? "" : "opacity-80"}`}
     >
       <div>
         <p className="flex flex-wrap items-center gap-3 font-semibold">

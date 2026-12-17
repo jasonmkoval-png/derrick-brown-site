@@ -15,7 +15,7 @@ export function PackageCard({ pkg }: { pkg: Package }) {
     <article
       aria-labelledby={headingId}
       className={`relative flex h-full flex-col border p-6 sm:p-8 ${
-        pkg.highlight ? "on-dark border-transparent" : "border-line bg-canvas"
+        pkg.highlight ? "on-light border-transparent" : "border-line bg-canvas"
       }`}
     >
       <div className="flex min-h-7 items-start justify-between gap-3">

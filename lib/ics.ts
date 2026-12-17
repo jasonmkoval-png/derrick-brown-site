@@ -1,3 +1,5 @@
+import { SITE } from "@/lib/site";
+
 /**
  * "Add to calendar" file (.ics). Works with Apple Calendar, Google Calendar
  * (import) and Outlook. Times are written in UTC, so calendar apps convert
@@ -45,7 +47,7 @@ export function buildIcs(e: CalendarEvent): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Derrick Brown Basketball//Training Booking//EN",
+    `PRODID:-//${SITE.name}//Training Booking//EN`,
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",

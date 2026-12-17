@@ -336,7 +336,7 @@ function DayColumn({
   const past = date < today;
 
   return (
-    <div className={`flex flex-col bg-surface p-4 lg:min-h-40 ${past ? "opacity-70" : ""}`}>
+    <div className={`flex flex-col bg-surface p-4 lg:min-h-40 ${past ? "opacity-80" : ""}`}>
       <h3 className="flex items-baseline gap-2">
         <span
           className={`text-[0.65rem] font-semibold uppercase tracking-[0.16em] ${isToday ? "text-primary" : "text-fg-subtle"}`}

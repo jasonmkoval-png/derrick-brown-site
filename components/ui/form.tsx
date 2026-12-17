@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 
 const control =
-  "block w-full border bg-canvas px-4 py-3 text-base text-fg placeholder:text-fg-subtle/70 transition-colors duration-200 focus:outline-none focus-visible:outline-none focus:border-primary disabled:opacity-50";
+  "block w-full border bg-canvas px-4 py-3 text-base text-fg placeholder:text-fg-subtle/85 transition-colors duration-200 focus:outline-none focus-visible:outline-none focus:border-primary disabled:opacity-50";
 
 function controlClasses(invalid: boolean) {
   return `${control} ${invalid ? "border-danger" : "border-line-strong hover:border-fg-muted/50"}`;

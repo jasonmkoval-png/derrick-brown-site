@@ -3,10 +3,11 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { SHOWN_POLICIES } from "@/data/policies";
 import { getSettings } from "@/lib/data";
+import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Booking Policies",
-  description: "Payments, refunds, cancellations and the liability waiver for training with Derrick Brown Basketball.",
+  description: `Payments, refunds, cancellations and the liability waiver for training with ${SITE.name}.`,
 };
 
 /** The cancellation notice from the admin Settings tab (cached for a few minutes). */

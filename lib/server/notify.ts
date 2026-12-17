@@ -1,6 +1,7 @@
 import "server-only";
 import { fullAddress, formatPrice } from "@/lib/format";
 import { formatLongDate, formatTimeRange } from "@/lib/time";
+import { SITE } from "@/lib/site";
 import { NOTIFY_EMAIL, sendEmail } from "./email";
 import { supabaseAdmin } from "./supabase-admin";
 
@@ -83,7 +84,7 @@ export async function sendBookingEmails(purchaseId: string, slotLost: boolean): 
         accountUrl ? `See or change your bookings: ${accountUrl}` : "",
         `Need to cancel? You can cancel from your account before the cutoff and the session goes back into your account. All sales are final${policiesUrl ? ` (policies: ${policiesUrl})` : ""}.`,
         `Questions? Just reply to this email or call (925) 548-3582.`,
-        `See you on the court,\nDerrick Brown Basketball`,
+        `See you on the court,\n${SITE.name}`,
       ].filter(Boolean);
       await sendEmail({
         to: customer.email,

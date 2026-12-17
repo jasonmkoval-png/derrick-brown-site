@@ -1,6 +1,6 @@
-# Derrick Brown Basketball — Booking & Payments Site
+# The Code Performance — Booking & Payments Site
  
-A full-stack booking and payments website for **Derrick Brown Basketball**, a one-on-one and small-group basketball skills trainer serving Boise, Meridian and Kuna, Idaho.
+A full-stack booking and payments website for **The Code Performance**, Derrick Brown's one-on-one and small-group basketball skills training business serving Boise, Meridian and Kuna, Idaho.
  
 Customers pick a training package, choose a gym and an open time slot, agree to the policies, and pay online. The trainer manages his schedule, gyms, time off, bookings and payments from a private admin dashboard.
  
@@ -57,7 +57,7 @@ Derrick is a friend and a working basketball trainer. He was booking sessions by
 ### Building a real full-stack app
 - How a Next.js app is organized: pages, reusable components, API routes and shared config
 - Using TypeScript to catch mistakes before the site runs
-- Building a responsive, mobile-first design in Tailwind (black-and-white brand, custom DB logo)
+- Building a responsive, mobile-first design in Tailwind (black, white and silver brand, custom logo)
  
 ### Databases and preventing double-booking
 - Designing a PostgreSQL schema for packages, gyms, availability, bookings and payments

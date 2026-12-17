@@ -50,7 +50,7 @@ export function RequestsTab() {
           {rows.data.map((r) => {
             const isNew = r.status === "new";
             return (
-              <li key={r.id} className={`grid gap-3 py-4 text-sm sm:grid-cols-[1fr_auto] ${isNew ? "" : "opacity-60"}`}>
+              <li key={r.id} className={`grid gap-3 py-4 text-sm sm:grid-cols-[1fr_auto] ${isNew ? "" : "opacity-90"}`}>
                 <div>
                   <p className="font-semibold">
                     {r.gymName} <span className="font-normal text-fg-muted">· {r.gymAddress}</span>

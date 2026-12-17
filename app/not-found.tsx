@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Page not found" };
 export default function NotFound() {
   return (
     <section className="relative isolate overflow-hidden">
-      <CourtArt className="absolute -right-24 top-16 -z-10 h-[34rem] w-[36rem] text-fg/[0.05]" />
+      <CourtArt className="absolute -right-24 top-16 -z-10 h-[34rem] w-[36rem] text-fg/[0.12]" />
       <div className="container-site flex min-h-[75dvh] flex-col justify-center pb-20 pt-36">
         <p className="eyebrow">404</p>
         <h1 className="display mt-5 text-6xl sm:text-8xl">
