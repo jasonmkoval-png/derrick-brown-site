@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BOOK_HREF, NAV_ITEMS, SITE } from "@/lib/site";
+import { BOOK_HREF, navItems, SITE } from "@/lib/site";
 import { AdminLink } from "./AdminLink";
 import { Logo } from "./Logo";
 
@@ -11,7 +11,7 @@ async function CopyrightYear() {
 
 const linkClass = "text-fg-muted transition-colors duration-150 hover:text-fg";
 
-export function SiteFooter() {
+export function SiteFooter({ showBlog }: { showBlog: boolean }) {
   return (
     <footer className="border-t border-accent bg-canvas">
       <div className="container-site grid gap-12 py-16 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
@@ -26,7 +26,7 @@ export function SiteFooter() {
         <nav aria-label="Footer">
           <h2 className="text-sm text-fg-subtle">Explore</h2>
           <ul className="mt-4 space-y-3 text-sm">
-            {NAV_ITEMS.map((item) => (
+            {navItems(showBlog).map((item) => (
               <li key={item.label}>
                 {item.external ? (
                   <a href={item.href} className={linkClass}>

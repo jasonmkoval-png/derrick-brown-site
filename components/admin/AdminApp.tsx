@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/form";
 import { isAdminUser, signOut, useAuth } from "@/lib/auth";
 import { useIsClient } from "@/lib/hooks";
 import { AvailabilityTab } from "./AvailabilityTab";
+import { BlogTab } from "./BlogTab";
 import { CalendarTab } from "./CalendarTab";
 import { LocationsTab } from "./LocationsTab";
 import { PaymentsTab } from "./PaymentsTab";
@@ -21,6 +22,7 @@ const TABS = [
   { id: "availability", label: "Availability", Component: AvailabilityTab },
   { id: "time-off", label: "Time off", Component: TimeOffTab },
   { id: "locations", label: "Locations", Component: LocationsTab },
+  { id: "blog", label: "Blog", Component: BlogTab },
   { id: "settings", label: "Settings", Component: SettingsTab },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];

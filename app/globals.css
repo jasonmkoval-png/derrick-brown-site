@@ -146,6 +146,61 @@
     @apply inline-flex items-center gap-3 text-sm font-medium text-accent;
   }
 
+  /* Blog post text: the same on the public page, in the preview and in the editor. */
+  .post-body {
+    @apply text-lg leading-relaxed text-fg-muted;
+    overflow-wrap: anywhere;
+  }
+  .post-body > * + * {
+    margin-top: 1.25em;
+  }
+  .post-body h2,
+  .post-body h3 {
+    @apply text-fg;
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.1;
+  }
+  .post-body h2 {
+    font-size: 2.25rem;
+    margin-top: 1.5em;
+  }
+  .post-body h3 {
+    font-size: 1.625rem;
+    margin-top: 1.5em;
+  }
+  .post-body > :first-child {
+    margin-top: 0;
+  }
+  .post-body strong {
+    @apply font-semibold text-fg;
+  }
+  .post-body a {
+    @apply text-fg underline decoration-line-strong underline-offset-4 transition-colors duration-150 hover:decoration-fg;
+  }
+  .post-body ul,
+  .post-body ol {
+    padding-left: 1.5rem;
+  }
+  .post-body ul {
+    list-style: disc;
+  }
+  .post-body ol {
+    list-style: decimal;
+  }
+  .post-body li + li,
+  .post-body li > * + * {
+    margin-top: 0.5em;
+  }
+  .post-body img {
+    height: auto;
+    max-width: 100%;
+  }
+  .post-body .ProseMirror-selectednode {
+    outline: 2px solid var(--color-fg);
+    outline-offset: 3px;
+  }
+
   /* Clipboard numbering: 01, 02, 03 */
   .num {
     font-family: var(--font-mono);

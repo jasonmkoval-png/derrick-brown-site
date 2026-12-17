@@ -40,7 +40,8 @@ export type NavItem = {
   tag?: string;
 };
 
-export const NAV_ITEMS: NavItem[] = [
+/** The menu. `showBlog` is true when at least one post is live (see lib/blog/public.ts). */
+export const navItems = (showBlog: boolean): NavItem[] => [
   { label: "About", href: "/#about" },
   { label: "Approach", href: "/#approach" },
   // Only listed when there are testimonials to show (see data/testimonials.ts).
@@ -49,6 +50,8 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Locations", href: "/#locations" },
   // Only listed when at least one FAQ has an answer (see data/faq.ts).
   ...(SHOWN_FAQS.length > 0 ? [{ label: "FAQ", href: "/#faq" }] : []),
+  // Only listed when at least one blog post is published (admin → Blog).
+  ...(showBlog ? [{ label: "Blog", href: "/blog" }] : []),
   { label: "Sign In", href: "/account" },
   { label: "Virtual Programs", href: VIRTUAL_PROGRAMS_URL, external: true, tag: "Soon" },
 ];

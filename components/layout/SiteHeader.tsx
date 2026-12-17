@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { BOOK_HREF, NAV_ITEMS, type NavItem } from "@/lib/site";
+import { BOOK_HREF, navItems, type NavItem } from "@/lib/site";
 import { ButtonLink } from "@/components/ui/Button";
 import { Logo } from "./Logo";
 
@@ -64,7 +64,8 @@ function NavLink({
   );
 }
 
-export function SiteHeader() {
+export function SiteHeader({ showBlog }: { showBlog: boolean }) {
+  const items = navItems(showBlog);
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
@@ -145,7 +146,7 @@ export function SiteHeader() {
         {/* Desktop nav */}
         <nav aria-label="Main" className="hidden xl:block">
           <ul className="flex items-center gap-7">
-            {NAV_ITEMS.map((item) => (
+            {items.map((item) => (
               <li key={item.label}>
                 <NavLink
                   item={item}
@@ -203,7 +204,7 @@ export function SiteHeader() {
       >
         <nav aria-label="Mobile" className="container-site flex h-full flex-col py-8">
           <ul className="flex flex-col">
-            {NAV_ITEMS.map((item) => (
+            {items.map((item) => (
               <li key={item.label} className="border-b border-line">
                 <NavLink
                   item={item}
