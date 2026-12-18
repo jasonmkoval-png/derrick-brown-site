@@ -1,6 +1,6 @@
 # The Code Performance — Booking & Payments Site
  
-A full-stack booking and payments website for **The Code Performance**, Derrick Brown's one-on-one and small-group basketball skills training business serving Boise, Meridian and Kuna, Idaho.
+A full-stack booking and payments website for **The Code Performance**, Derrick Brown's basketball skills training business, where up to four athletes train together for the same price, serving Boise, Meridian and Kuna, Idaho.
  
 Customers pick a training package, choose a gym and an open time slot, agree to the policies, and pay online. The trainer manages his schedule, gyms, time off, bookings and payments from a private admin dashboard.
  
@@ -33,7 +33,8 @@ Derrick is a friend and a working basketball trainer. He was booking sessions by
 ## Features
  
 **For customers**
-- Training packages with prices, including a "Best value" package
+- Training packages with prices, including a "Best value" package; each paid package covers 1 to 4 athletes for the same price
+- A free Assessment & Evaluation (one per client, enforced in the database) that books without going to Stripe
 - Step-by-step booking flow: package → gym → open time → details → policies → payment
 - Only shows times the trainer is actually available, in Boise (Mountain) time
 - Secure payment on Stripe's hosted checkout page

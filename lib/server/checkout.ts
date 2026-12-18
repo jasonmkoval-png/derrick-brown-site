@@ -17,6 +17,10 @@ import { supabaseAdmin } from "./supabase-admin";
  *      in the packages table and return its address.
  *   2. The customer pays on Stripe's page (or doesn't).
  *   3. Stripe's webhook (app/api/stripe/webhook) confirms or releases it.
+ *
+ * FREE packages (the Assessment & Evaluation) never go to Stripe:
+ * bookFreeAssessment() books them in one step (book_free_assessment in
+ * supabase/schema.sql), then sends the same confirmation emails.
  */
 
 /** Stripe's payment page closes after this long (Stripe's minimum is 30). */
@@ -33,6 +37,7 @@ function dbError(e: PostgrestError): ErrorResult {
     return error("SLOT_TAKEN", "Sorry, that time was just taken or is no longer available. Please pick another time.");
   }
   if (e.hint === "VALIDATION" || e.hint === "NOT_FOUND") return error("INVALID", e.message);
+  if (e.hint === "ALREADY_USED") return error("ALREADY_USED", e.message);
   console.error("[checkout] database error", e);
   return error("UNKNOWN", `Something went wrong. ${NOTHING_CHARGED}`);
 }
@@ -205,6 +210,53 @@ export async function cancelCheckout(stripeSessionId: string): Promise<CheckoutS
   }
   await releaseCheckout(p.id);
   return { state: "released" };
+}
+
+/**
+ * The price of an active package, from the packages table (null if there's
+ * no such package). Decides whether a booking goes to Stripe or is free.
+ */
+export async function packagePrice(packageId: string): Promise<number | null> {
+  const { data, error: e } = await supabaseAdmin()
+    .from("packages")
+    .select("price_cents")
+    .eq("id", packageId)
+    .eq("active", true)
+    .maybeSingle<{ price_cents: number }>();
+  if (e) throw new Error(`package lookup failed: ${e.message}`);
+  return data ? data.price_cents : null;
+}
+
+/**
+ * Books a free package (the Assessment & Evaluation): no payment step. The
+ * database checks the slot, the policies box and the one-per-client limit,
+ * then confirms the booking and its session credit. Sends the same emails
+ * as a paid booking.
+ */
+export async function bookFreeAssessment(
+  input: CheckoutInput,
+  opts: { signedInEmail: string | null },
+): Promise<CheckoutSessionResult> {
+  const { data, error: e } = await supabaseAdmin().rpc("book_free_assessment", {
+    p_package_id: input.packageId,
+    p_location_id: input.locationId,
+    p_start: input.start,
+    p_name: input.customer.name,
+    p_email: input.customer.email,
+    p_phone: input.customer.phone,
+    p_athletes: input.athletes,
+    p_notes: input.notes || null,
+    p_signed_in_email: opts.signedInEmail,
+    p_agreed_to_policies: input.agreedToPolicies === true,
+  });
+  if (e) {
+    const r = dbError(e);
+    // Nothing is charged on this path, so say "not booked" rather than "nothing was charged".
+    return r.code === "UNKNOWN" ? error("UNKNOWN", "Something went wrong and your time is not booked. Please try again.") : r;
+  }
+  const booked = data as { purchase_id: string; booking_id: string };
+  await sendBookingEmails(booked.purchase_id, false);
+  return { status: "booked", bookingId: booked.booking_id };
 }
 
 export async function startCheckout(

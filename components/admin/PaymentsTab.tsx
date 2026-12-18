@@ -3,7 +3,7 @@
 import { Alert, Spinner } from "@/components/ui/form";
 import { PaymentStatus } from "@/components/ui/PaymentStatus";
 import { getRecentPurchases } from "@/lib/data";
-import { formatPrice } from "@/lib/format";
+import { priceLabel } from "@/lib/format";
 import { useAsync, useDataVersion } from "@/lib/hooks";
 import { formatShortDate, formatTime, formatTimeRange } from "@/lib/time";
 import { Empty, Panel } from "./ui";
@@ -33,7 +33,8 @@ export function PaymentsTab() {
           The last 50 purchases. <strong>Paid</strong>: the sessions are in the customer&rsquo;s account.{" "}
           <strong>Payment pending</strong>: the customer is on Stripe&rsquo;s payment page and the time is held for
           them. <strong>Not paid · expired</strong>: they left without paying; nothing was charged and the time was
-          released. Fees, refunds and payouts are in your Stripe dashboard.
+          released. <strong>Free</strong>: a free Assessment &amp; Evaluation, booked with no payment. Fees, refunds
+          and payouts are in your Stripe dashboard.
         </>
       }
     >
@@ -74,8 +75,8 @@ export function PaymentsTab() {
                   )}
                 </div>
                 <div className="flex items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
-                  <span className="font-semibold">{formatPrice(purchase.amountCents)}</span>
-                  <PaymentStatus status={purchase.status} />
+                  <span className="font-semibold">{priceLabel(purchase.amountCents)}</span>
+                  <PaymentStatus status={purchase.status} free={purchase.amountCents === 0} />
                   <span className="text-xs text-fg-subtle">{formatShortDate(purchase.createdAt)}</span>
                 </div>
               </li>

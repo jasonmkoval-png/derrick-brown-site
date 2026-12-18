@@ -5,6 +5,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { Alert, Spinner } from "@/components/ui/form";
 import { getLocations, getPackages } from "@/lib/data";
 import { rememberEmail } from "@/lib/account-session";
+import { isFree } from "@/lib/format";
 import { useAsync, useDataVersion, useIsClient } from "@/lib/hooks";
 import { DetailsStep } from "./DetailsStep";
 import { OrderSummary } from "./OrderSummary";
@@ -89,7 +90,7 @@ function Flow() {
 
   return (
     <div ref={topRef} className="scroll-mt-28">
-      <Stepper current={step} canOpen={reachable} onGo={go} />
+      <Stepper current={step} canOpen={reachable} onGo={go} free={!!pkg && isFree(pkg)} />
 
       <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_22rem] lg:gap-14">
         <div className="min-w-0">
@@ -157,7 +158,8 @@ function Flow() {
               onLeaveForPayment={() => {
                 // Pre-fill this email on the /account sign-in form. The draft is
                 // kept, so "Try again" after cancelling on Stripe restores it; the
-                // confirmation page clears it once paid.
+                // confirmation page clears it once paid (a free booking clears it
+                // straight away).
                 rememberEmail(draft.details.email);
               }}
             />

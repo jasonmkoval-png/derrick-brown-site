@@ -138,7 +138,7 @@ export const DetailsStep = forwardRef<HTMLHeadingElement, Props>(function Detail
             <Field
               id={fieldId("athleteCount")}
               label="Number of athletes"
-              hint={`The ${pkg.name} covers up to ${pkg.athletesMax} athletes training together.`}
+              hint={`The ${pkg.name} is the same price for ${pkg.athletesMin} to ${pkg.athletesMax} athletes.`}
               error={show("athleteCount")}
             >
               {(a) => (

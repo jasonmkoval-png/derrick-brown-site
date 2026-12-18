@@ -6,12 +6,16 @@ export function Stepper({
   current,
   canOpen,
   onGo,
+  free = false,
 }: {
   current: StepId;
   canOpen: (step: StepId) => boolean;
   onGo: (step: StepId) => void;
+  /** A free package: the last step is "Review & book" (no payment). */
+  free?: boolean;
 }) {
   const index = STEPS.findIndex((s) => s.id === current);
+  const label = (s: (typeof STEPS)[number]) => (free && s.id === "review" ? "Review & book" : s.label);
 
   return (
     <nav aria-label="Booking progress">
@@ -19,7 +23,7 @@ export function Stepper({
       <div className="sm:hidden">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-fg-subtle">
           Step {index + 1} of {STEPS.length}
-          <span className="text-fg"> · {STEPS[index].label}</span>
+          <span className="text-fg"> · {label(STEPS[index])}</span>
         </p>
         <div className="mt-3 h-1 bg-line" aria-hidden="true">
           <div
@@ -45,7 +49,7 @@ export function Stepper({
                 <span className={isCurrent ? "text-primary" : done ? "text-fg" : "text-fg-subtle"}>
                   {String(i + 1).padStart(2, "0")}
                 </span>
-                <span className={isCurrent ? "text-fg" : done ? "text-fg-muted" : "text-fg-subtle"}>{s.label}</span>
+                <span className={isCurrent ? "text-fg" : done ? "text-fg-muted" : "text-fg-subtle"}>{label(s)}</span>
                 {done && <span className="sr-only">(completed)</span>}
               </span>
             </>

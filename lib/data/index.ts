@@ -198,6 +198,8 @@ type PurchaseRow = {
   customer_id: string;
   package_id: string;
   amount_cents: number;
+  sessions: number;
+  session_minutes: number;
   status: Purchase["status"];
   stripe_checkout_session_id: string | null;
   created_at: string;
@@ -208,6 +210,8 @@ const toPurchase = (r: PurchaseRow, athleteIds: string[]): Purchase => ({
   packageId: r.package_id,
   athleteIds,
   amountCents: r.amount_cents,
+  sessions: r.sessions,
+  sessionMinutes: r.session_minutes,
   status: r.status,
   stripeCheckoutSessionId: r.stripe_checkout_session_id ?? undefined,
   createdAt: iso(r.created_at),
@@ -438,6 +442,11 @@ export type SlotRequest = {
   /** For tests; defaults to the real current time. */
   now?: Date;
   ignoreBookingId?: string;
+  /**
+   * Session length to look for. Defaults to the package's. Booking from an
+   * existing purchase passes the length that was bought.
+   */
+  durationMinutes?: number;
 };
 
 export async function getAvailableSlots(req: SlotRequest): Promise<Slot[]> {
@@ -461,7 +470,7 @@ export async function getAvailableSlots(req: SlotRequest): Promise<Slot[]> {
 
   return computeSlots({
     locationId: loc.id,
-    durationMinutes: pkg.sessionMinutes,
+    durationMinutes: req.durationMinutes ?? pkg.sessionMinutes,
     fromDate,
     toDate,
     now,
@@ -553,6 +562,10 @@ export type BookingDetail = {
   creditsRemaining?: number;
   /** Payment status of the purchase this booking belongs to (admin calendar). */
   paymentStatus?: Purchase["status"];
+  /** What was paid for the purchase (0 = a free assessment). */
+  amountCents?: number;
+  /** Sessions in the purchase, as bought. */
+  purchaseSessions?: number;
 };
 
 export type AccountSummary = {
@@ -567,7 +580,7 @@ export type AccountSummary = {
 type BookingWithJoins = BookingRow & {
   booking_athletes: { athlete_id: string; athletes: AthleteRow | null }[];
   customers?: CustomerRow | null;
-  purchases?: { status: Purchase["status"] } | null;
+  purchases?: { status: Purchase["status"]; amount_cents: number } | null;
 };
 
 /**
@@ -658,7 +671,7 @@ export async function getBookings(range: {
   const { from, to } = dayRange(range.fromDate, range.toDate);
   let q = supabase()
     .from("bookings")
-    .select("*, booking_athletes(athlete_id, athletes(*)), customers(*), purchases!bookings_purchase_id_fkey(status)")
+    .select("*, booking_athletes(athlete_id, athletes(*)), customers(*), purchases!bookings_purchase_id_fkey(status, amount_cents)")
     .gte("start_at", from)
     .lt("start_at", to);
   if (!range.includeCancelled) q = q.neq("status", "cancelled");
@@ -676,6 +689,7 @@ export async function getBookings(range: {
       customer: r.customers ? toCustomer(r.customers) : null,
       athletes: r.booking_athletes.flatMap((a) => (a.athletes ? [toAthlete(a.athletes)] : [])),
       paymentStatus: r.purchases?.status,
+      amountCents: r.purchases?.amount_cents,
     }))
     .filter((d) => range.includeCancelled || !isExpiredHold(d.booking));
 }
@@ -749,6 +763,7 @@ export async function getBooking(id: string): Promise<BookingDetail | null> {
     customer: CustomerRow;
     athletes: AthleteRow[];
     credits_remaining: number;
+    purchase: { amount_cents: number; sessions: number; session_minutes: number } | null;
   } | null;
   if (!res) return null;
   const [packages, location] = await Promise.all([getAllPackages(), getLocation(res.booking.location_id)]);
@@ -759,6 +774,8 @@ export async function getBooking(id: string): Promise<BookingDetail | null> {
     customer: toCustomer(res.customer),
     athletes: res.athletes.map(toAthlete),
     creditsRemaining: res.credits_remaining,
+    amountCents: res.purchase?.amount_cents,
+    purchaseSessions: res.purchase?.sessions,
   };
 }
 

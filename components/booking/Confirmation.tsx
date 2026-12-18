@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { ButtonLink, Button } from "@/components/ui/Button";
 import { Alert, Spinner } from "@/components/ui/form";
 import { getBooking } from "@/lib/data";
-import { directionsUrl, fullAddress, sessionsLabel } from "@/lib/format";
+import { directionsUrl, fullAddress, minutesBetween, sessionsLabel } from "@/lib/format";
 import { useAsync, useIsClient } from "@/lib/hooks";
 import { downloadIcs } from "@/lib/ics";
 import { formatLongDate, formatTimeRange } from "@/lib/time";
@@ -177,6 +177,7 @@ function BookingDetails({ id }: { id: string }) {
 
   const { booking, package: pkg, location, athletes, customer } = detail;
   const remaining = state.data?.remaining ?? 0;
+  const free = detail.amountCents === 0;
 
   const addToCalendar = () =>
     downloadIcs({
@@ -207,7 +208,7 @@ function BookingDetails({ id }: { id: string }) {
               </svg>
             </span>
             <p className="text-lg text-fg">
-              Payment received. Your first session is booked.
+              {free ? "Your free assessment is booked. No payment needed." : "Payment received. Your first session is booked."}
               {customer && (
                 <span className="block text-sm text-fg-muted">Confirmation details go to {customer.email}.</span>
               )}
@@ -245,7 +246,8 @@ function BookingDetails({ id }: { id: string }) {
                   <span className="font-semibold">{pkg?.name}</span>
                   {pkg && (
                     <span className="block text-sm text-fg-muted">
-                      {sessionsLabel(pkg)} · {pkg.sessionMinutes} min each
+                      {sessionsLabel({ sessions: detail.purchaseSessions ?? pkg.sessions })} ·{" "}
+                      {minutesBetween(booking.start, booking.end)} min each{free && " · Free"}
                     </span>
                   )}
                 </dd>

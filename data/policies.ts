@@ -23,6 +23,7 @@ export const POLICIES: PolicySection[] = [
     heading: "Payments",
     paragraphs: [
       "Packages are paid in full when you book, by credit or debit card, Apple Pay or Google Pay. Payments are processed by Stripe; your card details are never stored on this site.",
+      "The Assessment & Evaluation is free, one per client; no payment is taken.",
     ],
   },
   {

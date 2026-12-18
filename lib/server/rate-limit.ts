@@ -24,6 +24,12 @@ export const LIMITS = {
   checkoutPerIp: { limit: 10, windowSeconds: 60 * 60 },
   /** Unpaid checkouts one email can have holding a time slot at once. */
   openHoldsPerEmail: 2,
+  /**
+   * Free assessments booked from one internet connection per day. Each one
+   * takes a real slot on the calendar with no payment, so this stops one
+   * person filling the calendar using made-up emails.
+   */
+  freePerIp: { limit: 3, windowSeconds: 24 * 60 * 60 },
 } as const;
 
 type Window = { limit: number; windowSeconds: number };

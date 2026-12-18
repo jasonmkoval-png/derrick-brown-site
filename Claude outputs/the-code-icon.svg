@@ -1,0 +1,2 @@
+<!-- Browser-tab icon: the slashed zero from the logo (components/layout/logo-art.ts), white on black. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#000"/><path transform="translate(-667.61 -574.87) scale(1.5018)" fill="#fff" fill-rule="evenodd" d="M520 441L710 441L753.5 482L753.5 626L710 665.5L520 665.5L476.5 626L476.5 482ZM550 489L654 489L540.5 603L540.5 499ZM689.5 503L689.5 606L679.5 616L576.5 616Z"/></svg>

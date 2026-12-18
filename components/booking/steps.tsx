@@ -4,7 +4,7 @@ import { forwardRef, useState } from "react";
 import { Badge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/form";
-import { athletesLabel, directionsUrl, formatPrice, fullAddress, perSessionLabel, sessionsLabel } from "@/lib/format";
+import { athletesLabel, directionsUrl, fullAddress, isFree, perSessionLabel, priceLabel, sessionsLabel } from "@/lib/format";
 import type { Location, Package } from "@/lib/types";
 import { ChoiceCard, StepShell } from "./StepShell";
 
@@ -22,7 +22,7 @@ export const PackageStep = forwardRef<
     <StepShell
       ref={ref}
       title="Choose a package"
-      intro="New to training with Derrick? The Assessment is the best place to start."
+      intro="New to training with Derrick? The free Assessment & Evaluation is the best place to start."
       actions={
         <>
           <span />
@@ -65,9 +65,9 @@ export const PackageStep = forwardRef<
                     </span>
                   </span>
                   <span className="text-right">
-                    <span className="block font-display text-3xl font-bold leading-none">{formatPrice(p.priceCents)}</span>
+                    <span className="block font-display text-3xl font-bold leading-none">{priceLabel(p.priceCents)}</span>
                     <span className="mt-1 block text-xs text-fg-subtle">
-                      {per ? `${per} · ` : ""}+ applicable fees
+                      {isFree(p) ? "One per client" : `${per ? `${per} · ` : ""}+ applicable fees`}
                     </span>
                   </span>
                 </span>

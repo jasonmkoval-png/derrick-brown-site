@@ -28,7 +28,7 @@ export const FAQS: Faq[] = [
   },
   {
     question: "How long is a session?",
-    answer: "",
+    answer: "Every session is 60 minutes, including the free Assessment & Evaluation.",
   },
   {
     question: "How often should my child train to see results?",

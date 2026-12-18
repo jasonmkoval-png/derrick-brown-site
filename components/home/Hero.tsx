@@ -27,7 +27,7 @@ export function Hero(_props: { featured?: Package; locations: Location[] }) {
             className="rise mt-8 max-w-md text-lg leading-relaxed text-fg-muted"
             style={{ "--delay": "80ms" } as CSSProperties}
           >
-            In-person basketball skills training in Boise, Meridian and Kuna, one-on-one or in small groups.
+            In-person basketball skills training in Boise, Meridian and Kuna, for up to four athletes at a time.
           </p>
           <div
             className="rise mt-10 flex flex-col gap-3 sm:flex-row"

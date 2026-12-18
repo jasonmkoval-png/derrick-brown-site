@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { formatPrice, fullAddress, perSessionLabel, sessionsLabel } from "@/lib/format";
+import { fullAddress, isFree, perSessionLabel, priceLabel, sessionsLabel } from "@/lib/format";
 import { formatShortDate, formatTimeRange } from "@/lib/time";
 import type { Location, Package, Slot } from "@/lib/types";
 
@@ -64,10 +64,10 @@ function Details({ pkg, location, slot, athleteCount }: Props) {
         <div className="mt-2 border-t border-line-strong pt-4">
           <div className="flex items-end justify-between">
             <span className="text-sm text-fg-muted">Total</span>
-            <span className="font-display text-4xl font-bold leading-none">{formatPrice(pkg.priceCents)}</span>
+            <span className="font-display text-4xl font-bold leading-none">{priceLabel(pkg.priceCents)}</span>
           </div>
           <p className="mt-2 text-right text-xs text-fg-subtle">
-            {per ? `${per} · ` : ""}+ applicable fees
+            {isFree(pkg) ? "No payment needed" : `${per ? `${per} · ` : ""}+ applicable fees`}
           </p>
           {pkg.sessions > 1 && (
             <p className="mt-4 text-xs leading-relaxed text-fg-subtle">
@@ -120,8 +120,8 @@ export function OrderSummary(props: Props) {
           <span className="flex shrink-0 items-center gap-3">
             {pkg && (
               <span className="text-right">
-                <span className="block font-display text-2xl font-bold leading-none">{formatPrice(pkg.priceCents)}</span>
-                <span className="block text-[0.65rem] text-fg-subtle">+ fees</span>
+                <span className="block font-display text-2xl font-bold leading-none">{priceLabel(pkg.priceCents)}</span>
+                {!isFree(pkg) && <span className="block text-[0.65rem] text-fg-subtle">+ fees</span>}
               </span>
             )}
             <svg

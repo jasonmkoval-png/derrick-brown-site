@@ -36,16 +36,19 @@ type Props = {
   onSelect: (slot: Slot) => void;
   onChangeLocation: (locationId: string) => void;
   onBack: () => void;
+  /** Session length to book. Defaults to the package's; booking from a purchase passes the length that was bought. */
+  sessionMinutes?: number;
 };
 
 export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
-  { pkg, location, selected, onSelect, onChangeLocation, onBack },
+  { pkg, location, selected, onSelect, onChangeLocation, onBack, sessionMinutes },
   ref,
 ) {
+  const minutes = sessionMinutes ?? pkg.sessionMinutes;
   const version = useDataVersion();
   const slotsState = useAsync(
-    () => getAvailableSlots({ packageId: pkg.id, locationId: location.id }),
-    [pkg.id, location.id, version],
+    () => getAvailableSlots({ packageId: pkg.id, locationId: location.id, durationMinutes: minutes }),
+    [pkg.id, location.id, minutes, version],
   );
   const slots = useMemo(() => (slotsState.loading ? undefined : slotsState.data), [slotsState]);
   const byDate = useMemo(() => groupSlotsByDate(slots ?? []), [slots]);
@@ -88,7 +91,7 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
   const intro = (
     <>
       <p>
-        {pkg.sessionMinutes}-minute sessions at <span className="text-fg">{location.name}</span>.
+        {minutes}-minute sessions at <span className="text-fg">{location.name}</span>.
         {pkg.sessions > 1 && " Pick your first session; you can book the rest later from your account."}
       </p>
       <p className="mt-1 text-sm text-fg-subtle">All times are Mountain Time (Boise).</p>
@@ -116,7 +119,7 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
   if (dates.length === 0) {
     return (
       <StepShell ref={ref} title="Pick a date & time" intro={intro} actions={actions}>
-        <NoSlots pkg={pkg} location={location} onChangeLocation={onChangeLocation} />
+        <NoSlots pkg={pkg} minutes={minutes} location={location} onChangeLocation={onChangeLocation} />
       </StepShell>
     );
   }
@@ -260,10 +263,12 @@ export const TimeStep = forwardRef<HTMLHeadingElement, Props>(function TimeStep(
 /** Shown when the chosen gym has nothing open: suggest other gyms that do. */
 function NoSlots({
   pkg,
+  minutes,
   location,
   onChangeLocation,
 }: {
   pkg: Package;
+  minutes: number;
   location: Location;
   onChangeLocation: (id: string) => void;
 }) {
@@ -271,10 +276,10 @@ function NoSlots({
   const others = useAsync(async () => {
     const locs = (await getLocations()).filter((l) => l.id !== location.id);
     const counts = await Promise.all(
-      locs.map(async (l) => ({ location: l, count: (await getAvailableSlots({ packageId: pkg.id, locationId: l.id })).length })),
+      locs.map(async (l) => ({ location: l, count: (await getAvailableSlots({ packageId: pkg.id, locationId: l.id, durationMinutes: minutes })).length })),
     );
     return counts.filter((c) => c.count > 0);
-  }, [pkg.id, location.id, version]);
+  }, [pkg.id, minutes, location.id, version]);
 
   return (
     <div className="space-y-6">

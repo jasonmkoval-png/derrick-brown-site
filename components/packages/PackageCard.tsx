@@ -1,6 +1,6 @@
 import { ButtonLink } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/primitives";
-import { athletesLabel, formatPrice, perSessionLabel, sessionsLabel } from "@/lib/format";
+import { athletesLabel, isFree, perSessionLabel, priceLabel, sessionsLabel } from "@/lib/format";
 import type { Package } from "@/lib/types";
 
 export function bookHrefFor(pkg: Pick<Package, "id">) {
@@ -31,7 +31,7 @@ export function PackageCard({ pkg }: { pkg: Package }) {
 
       <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <p className="font-display text-6xl font-semibold leading-none tabular-nums">
-          {formatPrice(pkg.priceCents)}
+          {priceLabel(pkg.priceCents)}
         </p>
         {perSession && (
           <p className="text-sm text-fg-muted">{perSession}</p>
@@ -42,7 +42,7 @@ export function PackageCard({ pkg }: { pkg: Package }) {
           </span>
         )}
       </div>
-      <p className="mt-2 text-xs text-fg-subtle">+ applicable fees</p>
+      <p className="mt-2 text-xs text-fg-subtle">{isFree(pkg) ? "One per client" : "+ applicable fees"}</p>
 
       <dl className="mt-6 grid grid-cols-2 border-y border-line py-4 text-sm">
         <div>

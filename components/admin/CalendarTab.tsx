@@ -15,6 +15,7 @@ import {
   getManualSessions,
   type BookingDetail,
 } from "@/lib/data";
+import { minutesBetween } from "@/lib/format";
 import { useAsync, useDataVersion } from "@/lib/hooks";
 import {
   addDays,
@@ -419,14 +420,14 @@ function BookingCard({ detail }: { detail: BookingDetail }) {
           {pkg?.name.replace(" Package", "")} · {shortGym(location?.name)}
         </span>
         <span className="mt-1.5 block">
-          <PaymentStatus status={pending ? "pending" : (detail.paymentStatus ?? "paid")} />
+          <PaymentStatus status={pending ? "pending" : (detail.paymentStatus ?? "paid")} free={detail.amountCents === 0} />
         </span>
       </summary>
       <div className="space-y-3 border-t border-line p-3 text-xs text-fg-muted">
         <div>
           <p className="font-semibold text-fg">{location?.name}</p>
           <p>
-            {pkg?.name} · {pkg?.sessionMinutes} min
+            {pkg?.name} · {minutesBetween(booking.start, booking.end)} min
           </p>
         </div>
         <ul className="space-y-0.5">

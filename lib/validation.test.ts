@@ -59,3 +59,23 @@ describe("normalizePhone", () => {
     expect(normalizePhone("555-0100")).toBeNull();
   });
 });
+
+describe("athletes on the paid packages (Light, Standard, Elite: 1 to 4, same price)", () => {
+  const PAID = { athletesMin: 1, athletesMax: 4 };
+  const withAthletes = (n: number): DetailsDraft => ({
+    ...valid(),
+    athletes: Array.from({ length: n }, (_, i) => ({ name: `Player ${i + 1}`, age: "12", skillLevel: "beginner" as const })),
+  });
+
+  it.each([1, 2, 3, 4])("accepts %i athlete(s)", (n) => {
+    expect(validateDetails(withAthletes(n), PAID)).toEqual({});
+  });
+
+  it("refuses a 5th athlete", () => {
+    expect(validateDetails(withAthletes(5), PAID).athleteCount).toMatch(/1–4/);
+  });
+
+  it("the free assessment is for 1 athlete", () => {
+    expect(validateDetails(withAthletes(2), ONE).athleteCount).toMatch(/1 athlete/);
+  });
+});

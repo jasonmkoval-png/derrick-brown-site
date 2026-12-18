@@ -25,7 +25,7 @@ export type Package = {
   badge?: string;
   /** Visually emphasised card. */
   highlight?: boolean;
-  /** Short line under the description, e.g. "Small-group training". */
+  /** Short line under the description, e.g. "Best starting point for new athletes". */
   note?: string;
   /** Small tag next to the per-session price, e.g. "Best value". */
   valueTag?: string;
@@ -127,9 +127,13 @@ export type Purchase = {
   id: string;
   customerId: string;
   packageId: string;
-  /** Athletes this package is for (Elite: up to 4). */
+  /** Athletes this package is for (paid packages: up to 4). */
   athleteIds: string[];
+  /** 0 = a free assessment. */
   amountCents: number;
+  /** Sessions and session length as bought (a later package change doesn't affect them). */
+  sessions: number;
+  sessionMinutes: number;
   status: PurchaseStatus;
   /** Stripe Checkout Session id (cs_…). */
   stripeCheckoutSessionId?: string;
@@ -138,7 +142,7 @@ export type Purchase = {
 
 export type CreditStatus = "available" | "booked" | "used";
 
-/** One session's worth of a purchase. A 5-session package creates 5 credits. */
+/** One session's worth of a purchase. A 4-session package creates 4 credits. */
 export type SessionCredit = {
   id: string;
   purchaseId: string;

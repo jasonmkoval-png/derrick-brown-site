@@ -11,6 +11,21 @@ export function formatPrice(cents: number): string {
   });
 }
 
+/** A $0 package (the Assessment & Evaluation): booked without payment. */
+export function isFree(pkg: Pick<Package, "priceCents">): boolean {
+  return pkg.priceCents === 0;
+}
+
+/** Price for people to read: "Free" instead of "$0". */
+export function priceLabel(cents: number): string {
+  return cents === 0 ? "Free" : formatPrice(cents);
+}
+
+/** Length of a session from its start and end, in minutes. */
+export function minutesBetween(start: string, end: string): number {
+  return Math.round((Date.parse(end) - Date.parse(start)) / 60_000);
+}
+
 /**
  * Per-session price label, e.g. "$36/ea". Rounded to whole dollars
  * ($350 / 12 = $29.17 shows as "$29/ea", as Derrick lists it).

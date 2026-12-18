@@ -22,6 +22,7 @@ export function BookCreditFlow({
   customerId,
   purchaseId,
   pkg,
+  sessionMinutes,
   remaining,
   defaultLocationId,
   onClose,
@@ -30,6 +31,8 @@ export function BookCreditFlow({
   customerId: string;
   purchaseId: string;
   pkg: Package;
+  /** Session length that was bought (may differ from the package's current length). */
+  sessionMinutes: number;
   remaining: number;
   defaultLocationId?: string;
   onClose: () => void;
@@ -75,7 +78,7 @@ export function BookCreditFlow({
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Book a session</p>
           <p className="mt-1 text-sm text-fg-muted">
-            {pkg.name} · {remaining} {remaining === 1 ? "session" : "sessions"} left · {pkg.sessionMinutes} min
+            {pkg.name} · {remaining} {remaining === 1 ? "session" : "sessions"} left · {sessionMinutes} min
           </p>
         </div>
         <Button size="sm" variant="ghost" onClick={onClose}>
@@ -110,6 +113,7 @@ export function BookCreditFlow({
           key={location.id}
           ref={headingRef}
           pkg={pkg}
+          sessionMinutes={sessionMinutes}
           location={location}
           selected={slot}
           onSelect={(s) => {

@@ -258,6 +258,7 @@ function Account({ email }: { email: string }) {
                     customerId={customer.id}
                     purchaseId={p.purchase.id}
                     pkg={p.package}
+                    sessionMinutes={p.purchase.sessionMinutes}
                     remaining={p.creditsRemaining}
                     defaultLocationId={lastLocationId}
                     onClose={() => setBooking(null)}
@@ -370,10 +371,11 @@ function PurchaseCard({
         <div>
           <p className="font-display text-2xl font-bold uppercase tracking-wide">{pkg?.name ?? "Package"}</p>
           <p className="text-sm text-fg-muted">
-            Purchased {formatShortDate(purchase.createdAt)} · {pkg?.sessionMinutes} min sessions
+            {purchase.amountCents === 0 ? "Booked" : "Purchased"} {formatShortDate(purchase.createdAt)} ·{" "}
+            {purchase.sessionMinutes} min sessions
           </p>
           <p className="mt-2">
-            <PaymentStatus status={purchase.status} />
+            <PaymentStatus status={purchase.status} free={purchase.amountCents === 0} />
           </p>
         </div>
         <p className="text-right">
