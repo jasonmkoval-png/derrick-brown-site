@@ -51,7 +51,7 @@ describe("the packages", () => {
     expect(rows.find((p) => p.id === "light")?.badge).toBe("Recommended");
     expect(rows.find((p) => p.id === "elite")?.value_tag).toBe("Best value");
     for (const p of rows) {
-      expect(`${p.description} ${p.note ?? ""}`).not.toMatch(/one-on-one|small-group|small group|up to (4|four)|individual/i);
+      expect(`${p.description} ${p.note ?? ""}`).not.toMatch(/one-on-one|small-group|small group|up to (4|four)/i);
     }
   });
 

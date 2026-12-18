@@ -292,13 +292,13 @@ values
    'A free 60-minute session where Derrick sees where the athlete''s game is today, then gives specific feedback and a plan for what to work on next. One per client.',
    'Best starting point for new and younger athletes', 1, 1, 1, 60, 0, null, false, null, 1),
   ('light', 'Light Package',
-   'Four sessions to develop foundational skills and build a strong base for the future. Players get better training together, so bring teammates at no extra cost.',
+   'Four sessions to develop foundational skills and build a strong base for the future.',
    null, 1, 1, 4, 60, 20000, 'Recommended', true, null, 2),
   ('standard', 'Standard Package',
-   'Eight sessions to build on a strong foundation and develop the skills that will take you to the next level. Come on your own or bring teammates at no extra cost.',
+   'Eight sessions to build on a strong foundation and develop the skills that will take you to the next level.',
    null, 1, 1, 8, 60, 36000, null, false, null, 3),
   ('elite', 'Elite Package',
-   'Twelve sessions for athletes committed to long-term development. Players push each other and get better together, so bring teammates at no extra cost.',
+   'Twelve sessions for athletes committed to long-term development. Players push each other and get better training together, and individual sessions are scheduled when needed.',
    null, 1, 1, 12, 60, 48000, null, false, 'Best value', 4)
 on conflict (id) do nothing;
 
