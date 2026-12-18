@@ -1,4 +1,5 @@
 import "server-only";
+import { bringingLine } from "@/lib/bringing";
 import { fullAddress, priceLabel } from "@/lib/format";
 import { formatLongDate, formatTimeRange } from "@/lib/time";
 import { SITE } from "@/lib/site";
@@ -23,6 +24,8 @@ type PaidPurchase = {
     end_at: string;
     status: string;
     created_at: string;
+    bringing_others: boolean | null;
+    bringing_note: string | null;
     locations: { name: string; street: string; city: string; state: string; zip: string } | null;
   }[];
   purchase_athletes: { athletes: { name: string; age: number } | null }[];
@@ -44,7 +47,7 @@ export async function sendBookingEmails(purchaseId: string, slotLost: boolean): 
       .from("purchases")
       .select(
         "id, amount_cents, sessions, customers(name, email, phone), packages(name, sessions), " +
-          "bookings!bookings_purchase_id_fkey(id, start_at, end_at, status, created_at, locations(name, street, city, state, zip)), " +
+          "bookings!bookings_purchase_id_fkey(id, start_at, end_at, status, created_at, bringing_others, bringing_note, locations(name, street, city, state, zip)), " +
           "purchase_athletes(athletes(name, age))",
       )
       .eq("id", purchaseId)
@@ -125,6 +128,7 @@ export async function sendBookingEmails(purchaseId: string, slotLost: boolean): 
           `Package: ${pkg?.name ?? "?"} (${sessions}), ${priceLabel(data.amount_cents)}`,
           !slotLost && when && `First session: ${when}`,
           !slotLost && where && `Location: ${where}`,
+          !free && first && `Bringing others: ${bringingLine(first.bringing_others, first.bringing_note)}`,
         ]
           .filter(Boolean)
           .join("\n"),

@@ -14,9 +14,23 @@ export type DetailsDraft = {
   phone: string;
   athletes: AthleteDraft[];
   notes: string;
+  /** "Planning to bring anyone to train with you?" (optional; "" = not answered). */
+  bringingOthers: "" | "yes" | "no";
+  /** How many and their names (optional, only asked after "yes"). */
+  bringingNote: string;
 };
 
 export const NOTES_MAX = 500;
+export const BRINGING_NOTE_MAX = 300;
+
+/** The "bringing anyone?" answer as saved: true / false, or null if not answered. */
+export function bringingAnswer(d: Pick<DetailsDraft, "bringingOthers" | "bringingNote">): {
+  bringingOthers: boolean | null;
+  bringingNote: string;
+} {
+  const bringingOthers = d.bringingOthers === "yes" ? true : d.bringingOthers === "no" ? false : null;
+  return { bringingOthers, bringingNote: bringingOthers ? d.bringingNote.trim() : "" };
+}
 
 export const emptyAthlete = (): AthleteDraft => ({ name: "", age: "", skillLevel: "" });
 
@@ -26,6 +40,8 @@ export const emptyDetails = (): DetailsDraft => ({
   phone: "",
   athletes: [emptyAthlete()],
   notes: "",
+  bringingOthers: "",
+  bringingNote: "",
 });
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -73,5 +89,7 @@ export function validateDetails(d: DetailsDraft, pkg: Pick<Package, "athletesMin
   });
 
   if (d.notes.length > NOTES_MAX) e.notes = `Keep notes under ${NOTES_MAX} characters.`;
+  if ((d.bringingNote ?? "").length > BRINGING_NOTE_MAX)
+    e.bringingNote = `Keep this under ${BRINGING_NOTE_MAX} characters.`;
   return e;
 }

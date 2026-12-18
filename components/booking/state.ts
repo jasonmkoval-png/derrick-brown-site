@@ -94,7 +94,9 @@ export function loadDraft(): BookingDraft | null {
     const raw = sessionStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
     const d = JSON.parse(raw) as BookingDraft;
-    return d && typeof d === "object" && "step" in d && d.details ? d : null;
+    if (!(d && typeof d === "object" && "step" in d && d.details)) return null;
+    // A draft saved before a new field was added gets that field's starting value.
+    return { ...d, details: { ...emptyDetails(), ...d.details } };
   } catch {
     return null;
   }

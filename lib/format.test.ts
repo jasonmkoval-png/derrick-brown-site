@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { athletesLabel, isFree, minutesBetween, perSessionLabel, priceLabel } from "./format";
+import { isFree, minutesBetween, perSessionLabel, priceLabel } from "./format";
 
 describe("prices", () => {
   it('shows a $0 price as "Free"', () => {
@@ -17,7 +17,6 @@ describe("prices", () => {
   });
 
   it("labels", () => {
-    expect(athletesLabel({ athletesMax: 4 })).toBe("Up to 4 athletes");
     expect(minutesBetween("2027-01-04T23:00:00.000Z", "2027-01-05T00:00:00.000Z")).toBe(60);
   });
 });

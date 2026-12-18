@@ -4,7 +4,7 @@ import type { CheckoutInput } from "@/lib/data";
 import type { CheckoutSessionResult } from "@/lib/payments";
 import { formatLongDate, formatTimeRange } from "@/lib/time";
 import type { SkillLevel } from "@/lib/types";
-import { NOTES_MAX } from "@/lib/validation";
+import { BRINGING_NOTE_MAX, NOTES_MAX } from "@/lib/validation";
 import { sendBookingEmails } from "./notify";
 import { stripe } from "./stripe";
 import { supabaseAdmin } from "./supabase-admin";
@@ -65,6 +65,11 @@ export function parseCheckoutInput(body: unknown): CheckoutInput | null {
   if (name == null || email == null || phone == null || notes == null) return null;
   if (!Array.isArray(b.athletes) || b.athletes.length < 1 || b.athletes.length > 8) return null;
   if (b.agreedToPolicies !== true) return null;
+  // Optional "bringing anyone?" answer: true, false, or not answered.
+  if (b.bringingOthers != null && typeof b.bringingOthers !== "boolean") return null;
+  const bringingNote = b.bringingNote == null ? "" : str(b.bringingNote, BRINGING_NOTE_MAX);
+  if (bringingNote == null) return null;
+  const bringingOthers = (b.bringingOthers as boolean | undefined) ?? null;
 
   const athletes: CheckoutInput["athletes"] = [];
   for (const a of b.athletes as Record<string, unknown>[]) {
@@ -74,7 +79,17 @@ export function parseCheckoutInput(body: unknown): CheckoutInput | null {
     if (aName == null || !Number.isInteger(age) || !SKILLS.includes(skill)) return null;
     athletes.push({ name: aName, age, skillLevel: skill });
   }
-  return { packageId, locationId, start, customer: { name, email, phone }, athletes, notes, agreedToPolicies: true };
+  return {
+    packageId,
+    locationId,
+    start,
+    customer: { name, email, phone },
+    athletes,
+    notes,
+    agreedToPolicies: true,
+    bringingOthers,
+    bringingNote: bringingOthers ? bringingNote.trim() : "",
+  };
 }
 
 /**
@@ -276,6 +291,8 @@ export async function startCheckout(
     p_athletes: input.athletes,
     p_notes: input.notes || null,
     p_signed_in_email: opts.signedInEmail,
+    p_bringing_others: input.bringingOthers ?? null,
+    p_bringing_note: input.bringingOthers ? input.bringingNote || null : null,
   });
   if (e) return dbError(e);
   const held = data as Started;

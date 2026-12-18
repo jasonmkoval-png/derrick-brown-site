@@ -16,6 +16,7 @@ import {
   type BookingDetail,
 } from "@/lib/data";
 import { minutesBetween } from "@/lib/format";
+import { bringingLine } from "@/lib/bringing";
 import { useAsync, useDataVersion } from "@/lib/hooks";
 import {
   addDays,
@@ -30,6 +31,7 @@ import {
 import type { AvailabilityRule, BlockedTime, Location, ManualSession } from "@/lib/types";
 import { SKILL_LEVELS } from "@/lib/validation";
 import { AddSessionForm } from "./AddSessionForm";
+import { AttendanceEditor } from "./AttendanceEditor";
 import { LinkButton, useSaver, SaveMessage } from "./ui";
 
 type View = "week" | "month";
@@ -456,6 +458,12 @@ function BookingCard({ detail }: { detail: BookingDetail }) {
           </div>
         )}
         {booking.notes && <p className="whitespace-pre-line italic">“{booking.notes}”</p>}
+        {pkg && pkg.priceCents > 0 && detail.amountCents !== 0 && (
+          <p>
+            <span className="text-fg">Bringing others:</span> {bringingLine(booking.bringingOthers, booking.bringingNote ?? null)}
+          </p>
+        )}
+        {!pending && <AttendanceEditor session={{ bookingId: booking.id }} attended={detail.attended} label={names} />}
         {pending ? (
           <p className="pt-1">
             Awaiting payment on Stripe. The time is held until{" "}
@@ -507,6 +515,7 @@ function ManualSessionCard({ session, locations }: { session: ManualSession; loc
       <div className="space-y-3 border-t border-line p-3 text-xs text-fg-muted">
         <p className="font-semibold text-fg">{where}</p>
         {session.notes && <p className="whitespace-pre-line italic">“{session.notes}”</p>}
+        <AttendanceEditor session={{ adminSessionId: session.id }} attended={session.attended} label={session.athleteName} />
         <div className="flex flex-col gap-1 pt-1">
           <LinkButton
             tone="danger"

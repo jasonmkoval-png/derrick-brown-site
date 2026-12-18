@@ -9,7 +9,7 @@ export function Packages({ packages }: { packages: Package[] }) {
         id="packages-h"
         eyebrow="Packages"
         title="Choose your package"
-        intro="New to training with Derrick? Start with a free Assessment & Evaluation. Every package covers 1 to 4 athletes for the same price, because players get better training together. Ready for consistent work? The Light Package is the recommended place to start."
+        intro="New to training with Derrick? Start with a free Assessment & Evaluation. Players get better training together, so bring teammates at no extra cost. Ready for consistent work? The Light Package is the recommended place to start."
       />
       <div className="mt-12 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {packages.map((pkg) => (
@@ -17,9 +17,9 @@ export function Packages({ packages }: { packages: Package[] }) {
         ))}
       </div>
       <p className="mt-8 text-sm text-fg-subtle">
-        Prices are per package, not per athlete, in US dollars, plus applicable fees. The Assessment is
-        free, one per client. Book your first session at checkout; schedule the rest from your account
-        whenever it suits you.
+        All prices are per package, in US dollars, plus applicable fees. Teammates train at no extra cost.
+        The Assessment is free, one per client. Book your first session at checkout; schedule the rest from
+        your account whenever it suits you.
       </p>
     </Section>
   );

@@ -110,12 +110,25 @@ describe("POST /api/checkout: paid packages", () => {
     expect(input).not.toHaveProperty("amount");
   });
 
-  it("accept 1 to 4 athletes", async () => {
+  it('pass on the optional "bringing anyone?" answer', async () => {
     packagePrice.mockResolvedValue(36000);
-    const four = Array.from({ length: 4 }, (_, i) => ({ name: `Player ${i + 1}`, age: 11, skillLevel: "intermediate" }));
-    const res = await post(body({ packageId: "standard", athletes: four }));
-    expect(res.status).toBe(200);
-    expect(startCheckout.mock.calls[0][0].athletes).toHaveLength(4);
+    await post(body({ packageId: "standard", bringingOthers: true, bringingNote: " 2 teammates: Jake and Mia " }));
+    expect(startCheckout.mock.calls[0][0]).toMatchObject({ bringingOthers: true, bringingNote: "2 teammates: Jake and Mia" });
+  });
+
+  it('treat a missing "bringing anyone?" answer as not answered, and drop a note after "no"', async () => {
+    packagePrice.mockResolvedValue(36000);
+    await post(body({ packageId: "standard" }));
+    expect(startCheckout.mock.calls[0][0]).toMatchObject({ bringingOthers: null, bringingNote: "" });
+    await post(body({ packageId: "standard", bringingOthers: false, bringingNote: "ignored" }));
+    expect(startCheckout.mock.calls[1][0]).toMatchObject({ bringingOthers: false, bringingNote: "" });
+  });
+
+  it('refuse a "bringing anyone?" answer that is not yes/no, or a note over 300 characters', async () => {
+    packagePrice.mockResolvedValue(36000);
+    expect((await post(body({ packageId: "standard", bringingOthers: "maybe" }))).status).toBe(400);
+    expect((await post(body({ packageId: "standard", bringingOthers: true, bringingNote: "x".repeat(301) }))).status).toBe(400);
+    expect(startCheckout).not.toHaveBeenCalled();
   });
 
   it("keep the limit on unpaid checkouts holding slots", async () => {

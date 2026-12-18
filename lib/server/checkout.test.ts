@@ -50,10 +50,14 @@ describe("paid checkout", () => {
       data: { purchase_id: "pur_1", booking_id: "b_1", amount_cents: 20000, package_name: "Light Package", sessions: 4, email: "pat@example.com" },
       error: null,
     });
-    const r = await startCheckout(input(), { origin: "https://site.test", signedInEmail: null });
+    const r = await startCheckout(input({ bringingOthers: true, bringingNote: "Jake" }), {
+      origin: "https://site.test",
+      signedInEmail: null,
+    });
     expect(r).toEqual({ status: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_1" });
 
     expect(rpc).toHaveBeenCalledWith("start_checkout", expect.not.objectContaining({ p_price_cents: expect.anything() }));
+    expect(rpc).toHaveBeenCalledWith("start_checkout", expect.objectContaining({ p_bringing_others: true, p_bringing_note: "Jake" }));
     const session = createSession.mock.calls[0][0];
     expect(session.line_items[0].price_data.unit_amount).toBe(20000);
     expect(session.line_items[0].price_data.product_data.description).toMatch(/^4 sessions/);

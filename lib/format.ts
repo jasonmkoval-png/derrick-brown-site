@@ -36,10 +36,6 @@ export function perSessionLabel(pkg: Pick<Package, "priceCents" | "sessions">): 
   return `$${Math.round(pkg.priceCents / pkg.sessions / 100)}/ea`;
 }
 
-export function athletesLabel(pkg: Pick<Package, "athletesMax">): string {
-  return pkg.athletesMax > 1 ? `Up to ${pkg.athletesMax} athletes` : "1 athlete";
-}
-
 export function sessionsLabel(pkg: Pick<Package, "sessions">): string {
   return pkg.sessions === 1 ? "1 session" : `${pkg.sessions} sessions`;
 }

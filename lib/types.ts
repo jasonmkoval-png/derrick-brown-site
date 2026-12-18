@@ -170,6 +170,10 @@ export type Booking = {
   /** While pending: when the hold on this time runs out (ISO instant). */
   holdExpiresAt?: string;
   notes?: string;
+  /** "Planning to bring anyone to train with you?": true / false, or null if not answered. */
+  bringingOthers: boolean | null;
+  /** How many and their names (only when bringingOthers is true). */
+  bringingNote?: string;
   createdAt: string;
 };
 
@@ -207,5 +211,7 @@ export type ManualSession = {
   start: string;
   end: string;
   notes: string | null;
+  /** How many athletes actually came (Derrick's records), or null if not entered. */
+  attended: number | null;
   createdAt: string;
 };

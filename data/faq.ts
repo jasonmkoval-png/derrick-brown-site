@@ -31,6 +31,11 @@ export const FAQS: Faq[] = [
     answer: "Every session is 60 minutes, including the free Assessment & Evaluation.",
   },
   {
+    question: "Can my child bring teammates?",
+    answer:
+      "Yes. Players get better training together, so teammates can join at no extra cost. Let Derrick know on the booking form.",
+  },
+  {
     question: "How often should my child train to see results?",
     answer: "",
   },

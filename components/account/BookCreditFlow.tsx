@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { BringingQuestion } from "@/components/booking/BringingQuestion";
 import { LocationStep } from "@/components/booking/steps";
 import { StepShell } from "@/components/booking/StepShell";
 import { TimeStep } from "@/components/booking/TimeStep";
 import { Button } from "@/components/ui/Button";
 import { Alert, Spinner } from "@/components/ui/form";
 import { bookWithCredit, DataError, getLocations } from "@/lib/data";
-import { fullAddress } from "@/lib/format";
+import { fullAddress, isFree } from "@/lib/format";
 import { useAsync, useDataVersion } from "@/lib/hooks";
 import { formatLongDate, formatTimeRange } from "@/lib/time";
 import type { Package, Slot } from "@/lib/types";
+import { BRINGING_NOTE_MAX, bringingAnswer, type DetailsDraft } from "@/lib/validation";
 
 type Step = "location" | "time" | "confirm";
 
@@ -45,6 +47,11 @@ export function BookCreditFlow({
   const [slot, setSlot] = useState<Slot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [bringing, setBringing] = useState<Pick<DetailsDraft, "bringingOthers" | "bringingNote">>({
+    bringingOthers: "",
+    bringingNote: "",
+  });
+  const noteTooLong = bringing.bringingNote.length > BRINGING_NOTE_MAX;
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -56,11 +63,18 @@ export function BookCreditFlow({
   const location = locations.data?.find((l) => l.id === locationId) ?? null;
 
   const confirm = async () => {
-    if (!slot || !location) return;
+    if (!slot || !location || noteTooLong) return;
     setBusy(true);
     setError(null);
     try {
-      await bookWithCredit({ customerId, purchaseId, locationId: location.id, start: slot.start });
+      await bookWithCredit({
+        customerId,
+        purchaseId,
+        locationId: location.id,
+        start: slot.start,
+        // Not asked when rebooking the free assessment.
+        ...(isFree(pkg) ? {} : bringingAnswer(bringing)),
+      });
       onBooked(slot);
     } catch (err) {
       setError(err instanceof DataError ? err.message : "Something went wrong. Please try again.");
@@ -157,6 +171,15 @@ export function BookCreditFlow({
               Uses 1 of your {remaining} remaining {remaining === 1 ? "session" : "sessions"}. No payment needed.
             </p>
           </div>
+          {!isFree(pkg) && (
+            <div className="mt-8">
+              <BringingQuestion
+                value={bringing}
+                onChange={setBringing}
+                error={noteTooLong ? `Keep this under ${BRINGING_NOTE_MAX} characters.` : undefined}
+              />
+            </div>
+          )}
         </StepShell>
       ) : null}
     </div>

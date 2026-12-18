@@ -238,6 +238,8 @@ type BookingRow = {
   status: Booking["status"];
   hold_expires_at?: string | null;
   notes: string | null;
+  bringing_others?: boolean | null;
+  bringing_note?: string | null;
   created_at: string;
 };
 const toBooking = (r: BookingRow, athleteIds: string[]): Booking => ({
@@ -253,8 +255,14 @@ const toBooking = (r: BookingRow, athleteIds: string[]): Booking => ({
   status: r.status,
   holdExpiresAt: r.hold_expires_at ? iso(r.hold_expires_at) : undefined,
   notes: r.notes ?? undefined,
+  bringingOthers: r.bringing_others ?? null,
+  bringingNote: r.bringing_note ?? undefined,
   createdAt: iso(r.created_at),
 });
+
+/** A session's attendance record as the database embeds it (one row, or none). */
+type AttendanceEmbed = { attended: number } | { attended: number }[] | null | undefined;
+const attendedOf = (a: AttendanceEmbed): number | null => (Array.isArray(a) ? a[0]?.attended : a?.attended) ?? null;
 
 /** Start and end (exclusive) of a range of local dates, as UTC instants. */
 function dayRange(fromDate: string, toDate: string) {
@@ -501,6 +509,10 @@ export type CheckoutInput = {
   notes?: string;
   /** The customer ticked "I agree to the booking policies" (see /policies). */
   agreedToPolicies: boolean;
+  /** "Planning to bring anyone to train with you?" (optional): null = not answered. */
+  bringingOthers?: boolean | null;
+  /** How many and their names (only when bringingOthers is true). */
+  bringingNote?: string;
 };
 
 // Checkout itself runs on the server: see lib/payments.ts and lib/server/checkout.ts.
@@ -520,6 +532,9 @@ export async function bookWithCredit(input: {
   locationId: string;
   start: string;
   notes?: string;
+  /** The optional "bringing anyone?" answer for this session. */
+  bringingOthers?: boolean | null;
+  bringingNote?: string;
   now?: Date;
 }): Promise<Booking> {
   const row = must(
@@ -528,6 +543,8 @@ export async function bookWithCredit(input: {
       p_location_id: input.locationId,
       p_start: input.start,
       p_notes: input.notes ?? null,
+      p_bringing_others: input.bringingOthers ?? null,
+      p_bringing_note: input.bringingOthers ? input.bringingNote?.trim() || null : null,
     }),
   ) as BookingJson;
   changed();
@@ -566,6 +583,8 @@ export type BookingDetail = {
   amountCents?: number;
   /** Sessions in the purchase, as bought. */
   purchaseSessions?: number;
+  /** How many athletes actually came (admin calendar; Derrick's records only). */
+  attended?: number | null;
 };
 
 export type AccountSummary = {
@@ -581,6 +600,7 @@ type BookingWithJoins = BookingRow & {
   booking_athletes: { athlete_id: string; athletes: AthleteRow | null }[];
   customers?: CustomerRow | null;
   purchases?: { status: Purchase["status"]; amount_cents: number } | null;
+  session_attendance?: AttendanceEmbed;
 };
 
 /**
@@ -671,7 +691,7 @@ export async function getBookings(range: {
   const { from, to } = dayRange(range.fromDate, range.toDate);
   let q = supabase()
     .from("bookings")
-    .select("*, booking_athletes(athlete_id, athletes(*)), customers(*), purchases!bookings_purchase_id_fkey(status, amount_cents)")
+    .select("*, booking_athletes(athlete_id, athletes(*)), customers(*), purchases!bookings_purchase_id_fkey(status, amount_cents), session_attendance(attended)")
     .gte("start_at", from)
     .lt("start_at", to);
   if (!range.includeCancelled) q = q.neq("status", "cancelled");
@@ -690,6 +710,7 @@ export async function getBookings(range: {
       athletes: r.booking_athletes.flatMap((a) => (a.athletes ? [toAthlete(a.athletes)] : [])),
       paymentStatus: r.purchases?.status,
       amountCents: r.purchases?.amount_cents,
+      attended: attendedOf(r.session_attendance),
     }))
     .filter((d) => range.includeCancelled || !isExpiredHold(d.booking));
 }
@@ -836,6 +857,7 @@ type ManualSessionRow = {
   end_at: string;
   notes: string | null;
   created_at: string;
+  session_attendance?: AttendanceEmbed;
 };
 
 const toManualSession = (r: ManualSessionRow): ManualSession => ({
@@ -846,6 +868,7 @@ const toManualSession = (r: ManualSessionRow): ManualSession => ({
   start: iso(r.start_at),
   end: iso(r.end_at),
   notes: r.notes,
+  attended: attendedOf(r.session_attendance),
   createdAt: r.created_at,
 });
 
@@ -853,7 +876,12 @@ const toManualSession = (r: ManualSessionRow): ManualSession => ({
 export async function getManualSessions(range: { fromDate: string; toDate: string }): Promise<ManualSession[]> {
   const { from, to } = dayRange(range.fromDate, range.toDate);
   const rows = must(
-    await supabase().from("admin_sessions").select("*").gte("start_at", from).lt("start_at", to).order("start_at"),
+    await supabase()
+      .from("admin_sessions")
+      .select("*, session_attendance(attended)")
+      .gte("start_at", from)
+      .lt("start_at", to)
+      .order("start_at"),
   );
   return (rows as ManualSessionRow[]).map(toManualSession);
 }
@@ -893,6 +921,33 @@ export async function addManualSession(input: ManualSessionInput): Promise<Manua
 
 export async function deleteManualSession(id: string): Promise<void> {
   mustChange(await supabase().from("admin_sessions").delete().eq("id", id).select());
+  changed();
+}
+
+// ============================================================ attendance
+
+/**
+ * Records how many athletes actually came to a session (Derrick's own
+ * records; customers never see it). Pass null to clear it. For an online
+ * booking give bookingId; for a session Derrick added, adminSessionId.
+ * Derrick only: the database refuses anyone else.
+ */
+export async function setAttendance(
+  session: { bookingId: string } | { adminSessionId: string },
+  attended: number | null,
+): Promise<void> {
+  if (attended !== null && !(Number.isInteger(attended) && attended >= 0 && attended <= 50)) {
+    throw new DataError("VALIDATION", "Enter a whole number from 0 to 50.");
+  }
+  const [column, id] = "bookingId" in session ? ["booking_id", session.bookingId] : ["admin_session_id", session.adminSessionId];
+  const table = supabase().from("session_attendance");
+  if (attended === null) {
+    must(await table.delete().eq(column, id));
+  } else {
+    must(
+      await table.upsert({ [column]: id, attended, updated_at: new Date().toISOString() }, { onConflict: column }).select(),
+    );
+  }
   changed();
 }
 

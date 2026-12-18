@@ -3,12 +3,12 @@ import type { Package } from "@/lib/types";
 import { emptyAthlete } from "@/lib/validation";
 import { initialDraft, reducer } from "./state";
 
-const pkg = (id: string, athletesMax: number): Package => ({
+const pkg = (id: string): Package => ({
   id,
   name: id,
   description: "",
   athletesMin: 1,
-  athletesMax,
+  athletesMax: 1,
   sessions: 4,
   sessionMinutes: 60,
   priceCents: 20000,
@@ -16,18 +16,24 @@ const pkg = (id: string, athletesMax: number): Package => ({
   sortOrder: 1,
 });
 
-describe("booking form: switching packages", () => {
-  it("keeps up to 4 athletes when moving between paid packages", () => {
-    let d = reducer(initialDraft(), { type: "package", pkg: pkg("light", 4) });
-    d = reducer(d, { type: "details", details: { ...d.details, athletes: [1, 2, 3, 4].map(() => emptyAthlete()) } });
-    d = reducer(d, { type: "package", pkg: pkg("elite", 4) });
-    expect(d.details.athletes).toHaveLength(4);
+describe("booking form: one athlete", () => {
+  it("starts with one athlete", () => {
+    const d = reducer(initialDraft(), { type: "package", pkg: pkg("light") });
+    expect(d.details.athletes).toHaveLength(1);
+    expect(d.details.bringingOthers).toBe("");
   });
 
-  it("trims to 1 athlete for the assessment", () => {
-    let d = reducer(initialDraft(), { type: "package", pkg: pkg("standard", 4) });
+  it("trims a form that somehow holds more athletes down to one on choosing a package", () => {
+    let d = reducer(initialDraft(), { type: "package", pkg: pkg("light") });
     d = reducer(d, { type: "details", details: { ...d.details, athletes: [1, 2, 3].map(() => emptyAthlete()) } });
-    d = reducer(d, { type: "package", pkg: pkg("assessment", 1) });
+    d = reducer(d, { type: "package", pkg: pkg("elite") });
     expect(d.details.athletes).toHaveLength(1);
+  });
+
+  it("keeps the bringing-anyone answer when switching packages", () => {
+    let d = reducer(initialDraft(), { type: "package", pkg: pkg("light") });
+    d = reducer(d, { type: "details", details: { ...d.details, bringingOthers: "yes", bringingNote: "Jake" } });
+    d = reducer(d, { type: "package", pkg: pkg("standard") });
+    expect(d.details).toMatchObject({ bringingOthers: "yes", bringingNote: "Jake" });
   });
 });

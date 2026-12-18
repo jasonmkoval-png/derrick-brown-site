@@ -9,7 +9,7 @@ import { formatPrice, fullAddress, isFree, perSessionLabel, sessionsLabel } from
 import { createCheckoutSession, type CheckoutSessionResult } from "@/lib/payments";
 import { formatLongDate, formatTimeRange } from "@/lib/time";
 import type { Location, Package, Slot } from "@/lib/types";
-import { normalizePhone, SKILL_LEVELS, type DetailsDraft } from "@/lib/validation";
+import { bringingAnswer, normalizePhone, SKILL_LEVELS, type DetailsDraft } from "@/lib/validation";
 import { clearDraft, type StepId } from "./state";
 import { StepShell } from "./StepShell";
 
@@ -57,6 +57,8 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
   const errorRef = useRef<HTMLDivElement>(null);
   const per = perSessionLabel(pkg);
   const free = isFree(pkg);
+  // The "bringing anyone?" question isn't asked for the free assessment.
+  const bringing = free ? { bringingOthers: null, bringingNote: "" } : bringingAnswer(details);
 
   const pay = async () => {
     if (!agreed) {
@@ -82,6 +84,7 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
       })),
       notes: details.notes,
       agreedToPolicies: true,
+      ...bringing,
     });
 
     if (result.status === "redirect") {
@@ -177,6 +180,12 @@ export const ReviewStep = forwardRef<HTMLHeadingElement, Props>(function ReviewS
             {details.email} · {normalizePhone(details.phone) ?? details.phone}
           </p>
           {details.notes.trim() && <p className="mt-2 whitespace-pre-line text-sm text-fg-muted">“{details.notes.trim()}”</p>}
+          {bringing.bringingOthers !== null && (
+            <p className="mt-2 text-sm text-fg-muted">
+              Bringing anyone to train: {bringing.bringingOthers ? "Yes" : "No"}
+              {bringing.bringingNote && <> ({bringing.bringingNote})</>}
+            </p>
+          )}
         </Block>
 
         {free ? (

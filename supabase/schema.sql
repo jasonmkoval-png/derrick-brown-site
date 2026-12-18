@@ -164,6 +164,10 @@ create table if not exists public.bookings (
   status      text not null default 'confirmed' check (status in ('pending', 'confirmed', 'cancelled', 'completed')),
   hold_expires_at timestamptz,
   notes       text,
+  -- "Planning to bring anyone to train with you?" (optional): true = yes,
+  -- false = no, null = not answered. bringing_note = how many and their names.
+  bringing_others boolean,
+  bringing_note   text check (char_length(bringing_note) <= 300),
   created_at  timestamptz not null default now(),
   check (end_at > start_at),
   -- Last line of defence: no two active sessions overlap, at any gym.
@@ -195,6 +199,19 @@ create table if not exists public.free_assessment_claims (
   email       text primary key check (email = lower(trim(email)) and email <> ''),
   purchase_id text not null references public.purchases(id) on delete cascade,
   created_at  timestamptz not null default now()
+);
+
+-- How many athletes actually came to a session: Derrick's own records,
+-- entered in the admin calendar. Only Derrick can see or change these (not
+-- on the bookings table, which customers can read). Changes nothing else.
+-- One row per online booking OR per session Derrick added himself.
+create table if not exists public.session_attendance (
+  id               text primary key default gen_random_uuid()::text,
+  booking_id       text unique references public.bookings(id) on delete cascade,
+  admin_session_id text unique references public.admin_sessions(id) on delete cascade,
+  attended         int not null check (attended between 0 and 50),
+  updated_at       timestamptz not null default now(),
+  check ((booking_id is null) <> (admin_session_id is null))
 );
 
 do $$
@@ -232,6 +249,23 @@ update public.purchases p
 alter table public.purchases alter column sessions set not null;
 alter table public.purchases alter column session_minutes set not null;
 
+-- Upgrades for the "bringing anyone?" question (same as update-packages.sql).
+alter table public.bookings add column if not exists bringing_others boolean;
+alter table public.bookings add column if not exists bringing_note text check (char_length(bringing_note) <= 300);
+
+-- The rule that a package's most athletes can't be below its fewest (put
+-- back if the column was ever deleted and added again).
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.packages'::regclass and contype = 'c'
+      and pg_get_constraintdef(oid) like '%athletes_max%'
+  ) then
+    alter table public.packages add constraint packages_athletes_max_check check (athletes_max >= athletes_min);
+  end if;
+end $$;
+
 -- Anyone who already had a paid assessment has had their one assessment.
 insert into public.free_assessment_claims (email, purchase_id, created_at)
   select distinct on (c.email) c.email, p.id, p.created_at
@@ -258,14 +292,14 @@ values
    'A free 60-minute session where Derrick sees where the athlete''s game is today, then gives specific feedback and a plan for what to work on next. One per client.',
    'Best starting point for new and younger athletes', 1, 1, 1, 60, 0, null, false, null, 1),
   ('light', 'Light Package',
-   'Four sessions to develop foundational skills and build a strong base for the future. Bring up to four athletes for the same price: players get better training together.',
-   null, 1, 4, 4, 60, 20000, 'Recommended', true, null, 2),
+   'Four sessions to develop foundational skills and build a strong base for the future. Players get better training together, so bring teammates at no extra cost.',
+   null, 1, 1, 4, 60, 20000, 'Recommended', true, null, 2),
   ('standard', 'Standard Package',
-   'Eight sessions to build on a strong foundation and develop the skills that will take you to the next level. Come on your own or bring up to three teammates, same price either way.',
-   null, 1, 4, 8, 60, 36000, null, false, null, 3),
+   'Eight sessions to build on a strong foundation and develop the skills that will take you to the next level. Come on your own or bring teammates at no extra cost.',
+   null, 1, 1, 8, 60, 36000, null, false, null, 3),
   ('elite', 'Elite Package',
-   'Twelve sessions for athletes committed to long-term development. Players push each other and get better training together, and Derrick still works with a player individually whenever they need it.',
-   null, 1, 4, 12, 60, 48000, null, false, 'Best value', 4)
+   'Twelve sessions for athletes committed to long-term development. Players push each other and get better together, so bring teammates at no extra cost.',
+   null, 1, 1, 12, 60, 48000, null, false, 'Best value', 4)
 on conflict (id) do nothing;
 
 insert into public.locations (id, name, street, city, state, zip, sort_order) values
@@ -340,6 +374,7 @@ alter table public.bookings           enable row level security;
 alter table public.booking_athletes   enable row level security;
 alter table public.session_credits    enable row level security;
 alter table public.free_assessment_claims enable row level security;
+alter table public.session_attendance enable row level security;
 
 -- Public catalog: anyone reads, only Derrick changes.
 do $$
@@ -374,7 +409,7 @@ declare t text;
 begin
   foreach t in array array[
     'customers', 'athletes', 'purchases', 'purchase_athletes', 'bookings', 'booking_athletes', 'session_credits',
-    'free_assessment_claims'
+    'free_assessment_claims', 'session_attendance'
   ] loop
     execute format('drop policy if exists "Admin can do everything" on public.%I', t);
     execute format(
@@ -599,6 +634,9 @@ end $$;
 -- comes from the packages table, never from the browser. p_signed_in_email
 -- is the email the server verified from the visitor's sign-in (or null).
 -- Free packages never come here: they are booked by book_free_assessment().
+-- p_bringing_others / p_bringing_note: the optional "Planning to bring
+-- anyone to train with you?" answer, saved on the first booking.
+drop function if exists public.start_checkout(text, text, timestamptz, text, text, text, jsonb, text, text);
 create or replace function public.start_checkout(
   p_package_id text,
   p_location_id text,
@@ -608,7 +646,9 @@ create or replace function public.start_checkout(
   p_phone text,
   p_athletes jsonb,          -- [{ "name": "Sam", "age": 12, "skillLevel": "beginner" }, ...]
   p_notes text default null,
-  p_signed_in_email text default null)
+  p_signed_in_email text default null,
+  p_bringing_others boolean default null,
+  p_bringing_note text default null)
 returns jsonb language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -658,9 +698,11 @@ begin
 
   -- The held slot. No session credit yet: those are made once paid.
   insert into public.bookings
-      (customer_id, purchase_id, credit_id, package_id, location_id, start_at, end_at, status, hold_expires_at, notes)
+      (customer_id, purchase_id, credit_id, package_id, location_id, start_at, end_at, status, hold_expires_at, notes,
+       bringing_others, bringing_note)
     values (v_customer_id, v_purchase_id, null, pkg.id, p_location_id, p_start, v_end, 'pending', v_hold_until,
-            nullif(trim(p_notes), ''))
+            nullif(trim(p_notes), ''), p_bringing_others,
+            case when p_bringing_others then nullif(left(trim(p_bringing_note), 300), '') end)
     returning id into v_booking_id;
   insert into public.booking_athletes (booking_id, athlete_id)
     select v_booking_id, jsonb_array_elements_text(v_saved->'athlete_ids');
@@ -852,9 +894,12 @@ begin
 end $$;
 
 -- Books one remaining session of a package (from /account). Only the
--- customer who owns the package, or Derrick, can do this.
+-- customer who owns the package, or Derrick, can do this. The optional
+-- "bringing anyone?" answer is saved on the booking.
+drop function if exists public.book_with_credit(text, text, timestamptz, text);
 create or replace function public.book_with_credit(
-  p_purchase_id text, p_location_id text, p_start timestamptz, p_notes text default null)
+  p_purchase_id text, p_location_id text, p_start timestamptz, p_notes text default null,
+  p_bringing_others boolean default null, p_bringing_note text default null)
 returns jsonb language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -886,6 +931,10 @@ begin
   -- Two separate steps: read back in the same step that saves it, the new
   -- booking isn't visible yet and the website got nothing back.
   v_booking_id := public.create_booking(v_credit_id, p_location_id, p_start, v_end, p_notes);
+  update public.bookings
+    set bringing_others = p_bringing_others,
+        bringing_note = case when p_bringing_others then nullif(left(trim(p_bringing_note), 300), '') end
+    where id = v_booking_id;
   return public.booking_json(v_booking_id);
 end $$;
 
@@ -959,10 +1008,10 @@ revoke execute on function public.release_expired_holds() from public, anon, aut
 drop function if exists public.complete_checkout(text, text, timestamptz, text, text, text, jsonb, text, text);
 
 -- Checkout: the website's server only (Supabase secret key). Never the browser.
-revoke execute on function public.start_checkout(text, text, timestamptz, text, text, text, jsonb, text, text) from public, anon, authenticated;
+revoke execute on function public.start_checkout(text, text, timestamptz, text, text, text, jsonb, text, text, boolean, text) from public, anon, authenticated;
 revoke execute on function public.confirm_checkout(text, text) from public, anon, authenticated;
 revoke execute on function public.release_checkout(text) from public, anon, authenticated;
-grant  execute on function public.start_checkout(text, text, timestamptz, text, text, text, jsonb, text, text) to service_role;
+grant  execute on function public.start_checkout(text, text, timestamptz, text, text, text, jsonb, text, text, boolean, text) to service_role;
 revoke execute on function public.save_customer_and_athletes(text, text, text, jsonb, text) from public, anon, authenticated;
 revoke execute on function public.book_free_assessment(text, text, timestamptz, text, text, text, jsonb, text, text, boolean) from public, anon, authenticated;
 grant  execute on function public.book_free_assessment(text, text, timestamptz, text, text, text, jsonb, text, text, boolean) to service_role;
@@ -974,8 +1023,8 @@ grant execute on function public.my_email()       to anon, authenticated;
 grant execute on function public.my_customer_id() to anon, authenticated;
 grant execute on function public.get_busy_times(timestamptz, timestamptz) to anon, authenticated;
 grant execute on function public.get_booking_confirmation(text) to anon, authenticated;
-revoke execute on function public.book_with_credit(text, text, timestamptz, text) from public, anon;
-grant  execute on function public.book_with_credit(text, text, timestamptz, text) to authenticated;
+revoke execute on function public.book_with_credit(text, text, timestamptz, text, boolean, text) from public, anon;
+grant  execute on function public.book_with_credit(text, text, timestamptz, text, boolean, text) to authenticated;
 revoke execute on function public.cancel_booking(text) from public, anon;
 grant  execute on function public.cancel_booking(text) to authenticated;
 

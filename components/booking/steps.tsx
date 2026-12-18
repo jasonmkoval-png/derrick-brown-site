@@ -4,7 +4,7 @@ import { forwardRef, useState } from "react";
 import { Badge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/form";
-import { athletesLabel, directionsUrl, fullAddress, isFree, perSessionLabel, priceLabel, sessionsLabel } from "@/lib/format";
+import { directionsUrl, fullAddress, isFree, perSessionLabel, priceLabel, sessionsLabel } from "@/lib/format";
 import type { Location, Package } from "@/lib/types";
 import { ChoiceCard, StepShell } from "./StepShell";
 
@@ -61,7 +61,7 @@ export const PackageStep = forwardRef<
                       {p.badge && <Badge>{p.badge}</Badge>}
                     </span>
                     <span className="mt-2 block text-sm text-fg-muted">
-                      {athletesLabel(p)} · {sessionsLabel(p)} · {p.sessionMinutes} min each
+                      {sessionsLabel(p)} · {p.sessionMinutes} min each
                     </span>
                   </span>
                   <span className="text-right">

@@ -44,14 +44,14 @@ describe("the packages", () => {
     const rows = (await db.query<Pkg>("select * from public.packages where active order by sort_order")).rows;
     expect(rows.map((p) => [p.id, p.sessions, p.session_minutes, p.price_cents, p.athletes_min, p.athletes_max])).toEqual([
       ["assessment", 1, 60, 0, 1, 1],
-      ["light", 4, 60, 20000, 1, 4],
-      ["standard", 8, 60, 36000, 1, 4],
-      ["elite", 12, 60, 48000, 1, 4],
+      ["light", 4, 60, 20000, 1, 1],
+      ["standard", 8, 60, 36000, 1, 1],
+      ["elite", 12, 60, 48000, 1, 1],
     ]);
     expect(rows.find((p) => p.id === "light")?.badge).toBe("Recommended");
     expect(rows.find((p) => p.id === "elite")?.value_tag).toBe("Best value");
     for (const p of rows) {
-      expect(`${p.description} ${p.note ?? ""}`).not.toMatch(/one-on-one|small-group|small group/i);
+      expect(`${p.description} ${p.note ?? ""}`).not.toMatch(/one-on-one|small-group|small group|up to (4|four)|individual/i);
     }
   });
 
@@ -99,22 +99,36 @@ describe("the packages", () => {
 });
 
 describe("paid packages", () => {
-  it("take 1 to 4 athletes, never 5, at the same price", async () => {
-    let n = 0;
-    for (const id of ["light", "standard", "elite"]) {
-      const price = (await db.query<{ price_cents: number }>("select price_cents from public.packages where id = $1", [id])).rows[0]
-        .price_cents;
-      for (const count of [1, 2, 3, 4]) {
-        const r = await call<{ amount_cents: number }>(
-          db,
-          "start_checkout",
-          bookingArgs(id, slots[n++], { p_email: `family${n}@example.com`, p_athletes: athletes(count) }),
-        );
-        expect(r.amount_cents, `${id} × ${count}`).toBe(price);
-      }
-      const five = call(db, "start_checkout", bookingArgs(id, slots[n++], { p_athletes: athletes(5) }));
-      expect(await hintOf(five)).toBe("VALIDATION");
+  it("take one athlete; a second is refused", async () => {
+    for (const [n, id] of ["light", "standard", "elite"].entries()) {
+      const r = await call<{ amount_cents: number }>(db, "start_checkout", bookingArgs(id, slots[n * 2], { p_email: `fam${n}@example.com` }));
+      expect(r.amount_cents, id).toBeGreaterThan(0);
+      const two = call(db, "start_checkout", bookingArgs(id, slots[n * 2 + 1], { p_athletes: athletes(2) }));
+      expect(await hintOf(two), id).toBe("VALIDATION");
     }
+  });
+
+  it('save the optional "bringing anyone?" answer on the first booking', async () => {
+    const yes = await call<{ booking_id: string }>(
+      db,
+      "start_checkout",
+      bookingArgs("light", slots[0], { p_bringing_others: true, p_bringing_note: "  2 teammates: Jake and Mia " }),
+    );
+    const no = await call<{ booking_id: string }>(
+      db,
+      "start_checkout",
+      bookingArgs("standard", slots[1], { p_email: "b@example.com", p_bringing_others: false, p_bringing_note: "ignored" }),
+    );
+    const skipped = await call<{ booking_id: string }>(db, "start_checkout", bookingArgs("elite", slots[2], { p_email: "c@example.com" }));
+    const answers = await db.query("select id, bringing_others, bringing_note from public.bookings where id in ($1, $2, $3)", [
+      yes.booking_id,
+      no.booking_id,
+      skipped.booking_id,
+    ]);
+    const byId = Object.fromEntries(answers.rows.map((r) => [(r as { id: string }).id, r]));
+    expect(byId[yes.booking_id]).toMatchObject({ bringing_others: true, bringing_note: "2 teammates: Jake and Mia" });
+    expect(byId[no.booking_id]).toMatchObject({ bringing_others: false, bringing_note: null });
+    expect(byId[skipped.booking_id]).toMatchObject({ bringing_others: null, bringing_note: null });
   });
 
   it("checkout charges the price in the packages table and keeps the session count and length", async () => {
@@ -126,20 +140,27 @@ describe("paid packages", () => {
     expect(p).toEqual({ amount_cents: 12345, sessions: 4, session_minutes: 60, status: "pending" });
   });
 
-  it("each booking from a paid package books every athlete on it", async () => {
+  it("an existing purchase with several athletes still books all of them", async () => {
+    // Bought while Elite allowed 4 athletes...
+    await db.query("update public.packages set athletes_max = 4 where id = 'elite'");
     const held = await call<{ purchase_id: string; booking_id: string }>(
       db,
       "start_checkout",
       bookingArgs("elite", slots[0], { p_athletes: athletes(4) }),
     );
     await call(db, "confirm_checkout", { p_purchase_id: held.purchase_id, p_stripe_checkout_session_id: "cs_test_x" });
+    // ...then every package became one athlete per booking.
+    await db.query("update public.packages set athletes_max = 1");
     await signIn(db, "pat@example.com");
-    const next = await call<{ athlete_ids: string[] }>(db, "book_with_credit", {
+    const next = await call<{ athlete_ids: string[]; bringing_others: boolean; bringing_note: string }>(db, "book_with_credit", {
       p_purchase_id: held.purchase_id,
       p_location_id: "prolab",
       p_start: slots[1],
+      p_bringing_others: true,
+      p_bringing_note: "their cousin",
     });
     expect(next.athlete_ids).toHaveLength(4);
+    expect(next).toMatchObject({ bringing_others: true, bringing_note: "their cousin" });
     const credits = (await db.query("select count(*)::int as n from public.session_credits where purchase_id = $1", [held.purchase_id]))
       .rows[0];
     expect(credits).toEqual({ n: 12 });
@@ -239,7 +260,15 @@ describe("customers who bought the OLD packages (update-packages.sql)", () => {
       update public.packages set sessions = 5,  session_minutes = 60, price_cents = 18000, athletes_max = 1 where id = 'light';
       update public.packages set sessions = 10, session_minutes = 75, price_cents = 35000, athletes_max = 1 where id = 'standard';
       update public.packages set sessions = 1,  session_minutes = 45, price_cents = 2000 where id = 'assessment';
+      update public.packages set session_minutes = 75, price_cents = 35000, athletes_max = 4 where id = 'elite';
     `);
+    // An Elite bought for 4 athletes.
+    const elite = await call<{ purchase_id: string }>(
+      db,
+      "start_checkout",
+      bookingArgs("elite", slots[5], { p_email: "old.elite@example.com", p_athletes: athletes(4) }),
+    );
+    await call(db, "confirm_checkout", { p_purchase_id: elite.purchase_id, p_stripe_checkout_session_id: "cs_test_el" });
     // A paid Standard (10 × 75 min) with its first session booked.
     const standard = await call<{ purchase_id: string; booking_id: string }>(
       db,
@@ -290,11 +319,56 @@ describe("customers who bought the OLD packages (update-packages.sql)", () => {
     expect(lightRow.rows[0]).toEqual({ amount_cents: 18000, sessions: 5 });
     const lightCredits = await db.query("select count(*)::int as n from public.session_credits where purchase_id = $1", [light.purchase_id]);
     expect(lightCredits.rows[0]).toEqual({ n: 5 });
+    // ...the Elite bought for 4 athletes still books all 4, at 75 minutes...
+    await signIn(db, "old.elite@example.com");
+    const eliteNext = await call<{ athlete_ids: string[]; start_at: string; end_at: string }>(db, "book_with_credit", {
+      p_purchase_id: elite.purchase_id,
+      p_location_id: "prolab",
+      p_start: slots[6],
+    });
+    expect(eliteNext.athlete_ids).toHaveLength(4);
+    expect((Date.parse(eliteNext.end_at) - Date.parse(eliteNext.start_at)) / 60_000).toBe(75);
     // ...and whoever paid $20 for an assessment has had their one.
     const again = call(db, "book_free_assessment", {
       ...bookingArgs("assessment", slots[4], { p_email: "old.assessment@example.com" }),
       p_agreed_to_policies: true,
     });
     expect(await hintOf(again)).toBe("ALREADY_USED");
+  });
+});
+
+describe("attendance (Derrick's records)", () => {
+  it("only Derrick can see or change it; customers can't read it at all", async () => {
+    const held = await call<{ purchase_id: string; booking_id: string }>(db, "start_checkout", bookingArgs("light", slots[0]));
+    await call(db, "confirm_checkout", { p_purchase_id: held.purchase_id, p_stripe_checkout_session_id: "cs_test_att" });
+    await db.query("insert into public.session_attendance (booking_id, attended) values ($1, 3)", [held.booking_id]);
+
+    // The customer, signed in, sees their booking but not the attendance.
+    await signIn(db, "pat@example.com");
+    await db.exec("set role authenticated");
+    expect((await db.query("select id from public.bookings")).rows).toHaveLength(1);
+    expect((await db.query("select * from public.session_attendance")).rows).toHaveLength(0);
+    await expect(
+      db.query("insert into public.session_attendance (booking_id, attended) values ($1, 9)", [held.booking_id]),
+    ).rejects.toThrow();
+    await db.exec("reset role");
+
+    // Derrick sees it and can change it.
+    await signIn(db, "apttmh.db@gmail.com");
+    await db.exec("set role authenticated");
+    expect((await db.query("select attended from public.session_attendance")).rows).toEqual([{ attended: 3 }]);
+    await db.query("update public.session_attendance set attended = 2 where booking_id = $1", [held.booking_id]);
+    expect((await db.query("select attended from public.session_attendance")).rows).toEqual([{ attended: 2 }]);
+    await db.exec("reset role");
+  });
+
+  it("works for sessions Derrick added himself, and changes nothing about the booking", async () => {
+    await db.query(
+      "insert into public.admin_sessions (id, athlete_name, location_id, start_at, end_at) values ('m1', 'Sam', 'prolab', $1, $2)",
+      [slots[0], new Date(Date.parse(slots[0]) + 3_600_000).toISOString()],
+    );
+    await db.query("insert into public.session_attendance (admin_session_id, attended) values ('m1', 4)");
+    await expect(db.query("insert into public.session_attendance (attended) values (1)")).rejects.toThrow(/check/);
+    await expect(db.query("insert into public.session_attendance (admin_session_id, attended) values ('m1', 51)")).rejects.toThrow();
   });
 });

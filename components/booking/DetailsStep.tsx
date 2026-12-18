@@ -1,11 +1,11 @@
 "use client";
 
-import { forwardRef, useRef, useState, type FormEvent } from "react";
+import { forwardRef, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Alert, Field, Select, TextArea, TextInput } from "@/components/ui/form";
+import { isFree } from "@/lib/format";
 import type { Package } from "@/lib/types";
 import {
-  emptyAthlete,
   NOTES_MAX,
   SKILL_LEVELS,
   validateDetails,
@@ -13,6 +13,7 @@ import {
   type DetailsDraft,
   type DetailsErrors,
 } from "@/lib/validation";
+import { BringingQuestion } from "./BringingQuestion";
 import { StepShell } from "./StepShell";
 
 type Props = {
@@ -42,11 +43,12 @@ export const DetailsStep = forwardRef<HTMLHeadingElement, Props>(function Detail
   const set = (patch: Partial<DetailsDraft>) => onChange({ ...value, ...patch });
   const setAthlete = (i: number, patch: Partial<AthleteDraft>) =>
     set({ athletes: value.athletes.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
-  const setCount = (n: number) => {
-    const athletes = value.athletes.slice(0, n);
-    while (athletes.length < n) athletes.push(emptyAthlete());
-    set({ athletes });
-  };
+
+  // One athlete per booking. A form saved before that change may hold more: keep the first.
+  const tooMany = value.athletes.length > pkg.athletesMax;
+  useEffect(() => {
+    if (tooMany) onChange({ ...value, athletes: value.athletes.slice(0, Math.max(1, pkg.athletesMax)) });
+  }, [tooMany, value, pkg.athletesMax, onChange]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -58,8 +60,6 @@ export const DetailsStep = forwardRef<HTMLHeadingElement, Props>(function Detail
     // Move focus to the error summary so keyboard/screen-reader users hear it.
     requestAnimationFrame(() => summaryRef.current?.focus());
   };
-
-  const multi = pkg.athletesMax > 1;
 
   return (
     <StepShell ref={ref} title="Your details" intro="We'll send booking details and updates to this contact.">
@@ -128,36 +128,14 @@ export const DetailsStep = forwardRef<HTMLHeadingElement, Props>(function Detail
           </div>
         </fieldset>
 
-        {/* Athletes */}
+        {/* Athlete */}
         <fieldset className="space-y-5">
-          <legend className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">
-            {multi ? "Athletes" : "Athlete"}
-          </legend>
-
-          {multi && (
-            <Field
-              id={fieldId("athleteCount")}
-              label="Number of athletes"
-              hint={`The ${pkg.name} is the same price for ${pkg.athletesMin} to ${pkg.athletesMax} athletes.`}
-              error={show("athleteCount")}
-            >
-              {(a) => (
-                <Select {...a} value={value.athletes.length} onChange={(e) => setCount(Number(e.target.value))}>
-                  {Array.from({ length: pkg.athletesMax - pkg.athletesMin + 1 }, (_, i) => pkg.athletesMin + i).map((n) => (
-                    <option key={n} value={n}>
-                      {n} {n === 1 ? "athlete" : "athletes"}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          )}
+          <legend className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">Athlete</legend>
 
           {value.athletes.map((athlete, i) => {
             const k = (f: string) => `athletes.${i}.${f}`;
             return (
-              <div key={i} className={multi ? "border border-line bg-surface p-5 sm:p-6" : ""}>
-                {multi && <p className="mb-4 font-display text-lg font-bold uppercase tracking-wide">Athlete {i + 1}</p>}
+              <div key={i}>
                 <div className="grid gap-5 sm:grid-cols-[1fr_7rem]">
                   <Field id={fieldId(k("name"))} label="Athlete name" error={show(k("name"))}>
                     {(a) => (
@@ -206,6 +184,18 @@ export const DetailsStep = forwardRef<HTMLHeadingElement, Props>(function Detail
             );
           })}
         </fieldset>
+
+        {/* Bringing anyone? (paid packages only; the Assessment is for one athlete) */}
+        {!isFree(pkg) && (
+          <div id={fieldId("bringingNote")}>
+            <BringingQuestion
+              value={value}
+              onChange={(v) => set(v)}
+              error={show("bringingNote")}
+              onBlurNote={() => touch("bringingNote")}
+            />
+          </div>
+        )}
 
         {/* Notes */}
         <Field

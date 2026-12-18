@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDetails, normalizePhone, validateDetails, type DetailsDraft } from "./validation";
+import { bringingAnswer, emptyDetails, normalizePhone, validateDetails, type DetailsDraft } from "./validation";
 
 const ONE = { athletesMin: 1, athletesMax: 1 };
 const ELITE = { athletesMin: 1, athletesMax: 4 };
@@ -10,6 +10,8 @@ const valid = (): DetailsDraft => ({
   phone: "208-555-0100",
   athletes: [{ name: "Sam", age: "12", skillLevel: "beginner" }],
   notes: "",
+  bringingOthers: "",
+  bringingNote: "",
 });
 
 describe("validateDetails", () => {
@@ -60,22 +62,37 @@ describe("normalizePhone", () => {
   });
 });
 
-describe("athletes on the paid packages (Light, Standard, Elite: 1 to 4, same price)", () => {
-  const PAID = { athletesMin: 1, athletesMax: 4 };
+describe("one athlete per booking, on every package", () => {
   const withAthletes = (n: number): DetailsDraft => ({
     ...valid(),
     athletes: Array.from({ length: n }, (_, i) => ({ name: `Player ${i + 1}`, age: "12", skillLevel: "beginner" as const })),
   });
 
-  it.each([1, 2, 3, 4])("accepts %i athlete(s)", (n) => {
-    expect(validateDetails(withAthletes(n), PAID)).toEqual({});
+  it("accepts one athlete", () => {
+    expect(validateDetails(withAthletes(1), ONE)).toEqual({});
   });
 
-  it("refuses a 5th athlete", () => {
-    expect(validateDetails(withAthletes(5), PAID).athleteCount).toMatch(/1–4/);
-  });
-
-  it("the free assessment is for 1 athlete", () => {
+  it("refuses a second athlete", () => {
     expect(validateDetails(withAthletes(2), ONE).athleteCount).toMatch(/1 athlete/);
+  });
+});
+
+describe('"Planning to bring anyone to train with you?"', () => {
+  it("is optional", () => {
+    expect(validateDetails({ ...valid(), bringingOthers: "" }, ONE)).toEqual({});
+    expect(bringingAnswer({ bringingOthers: "", bringingNote: "" })).toEqual({ bringingOthers: null, bringingNote: "" });
+  });
+
+  it("saves yes with the note, and no without one", () => {
+    expect(bringingAnswer({ bringingOthers: "yes", bringingNote: "  2: Jake and Mia " })).toEqual({
+      bringingOthers: true,
+      bringingNote: "2: Jake and Mia",
+    });
+    expect(bringingAnswer({ bringingOthers: "no", bringingNote: "left over" })).toEqual({ bringingOthers: false, bringingNote: "" });
+  });
+
+  it("keeps the note under 300 characters", () => {
+    expect(validateDetails({ ...valid(), bringingOthers: "yes", bringingNote: "x".repeat(301) }, ONE).bringingNote).toBeDefined();
+    expect(validateDetails({ ...valid(), bringingOthers: "yes", bringingNote: "x".repeat(300) }, ONE)).toEqual({});
   });
 });

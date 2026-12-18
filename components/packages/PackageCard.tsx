@@ -1,6 +1,6 @@
 import { ButtonLink } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/primitives";
-import { athletesLabel, isFree, perSessionLabel, priceLabel, sessionsLabel } from "@/lib/format";
+import { isFree, perSessionLabel, priceLabel, sessionsLabel } from "@/lib/format";
 import type { Package } from "@/lib/types";
 
 export function bookHrefFor(pkg: Pick<Package, "id">) {
@@ -18,10 +18,7 @@ export function PackageCard({ pkg }: { pkg: Package }) {
         pkg.highlight ? "on-light border-transparent" : "border-line bg-canvas"
       }`}
     >
-      <div className="flex min-h-7 items-start justify-between gap-3">
-        <p className="whitespace-nowrap text-sm text-fg-subtle">
-          {athletesLabel(pkg)}
-        </p>
+      <div className="flex min-h-7 items-start justify-end gap-3">
         {pkg.badge && <Badge>{pkg.badge}</Badge>}
       </div>
 
