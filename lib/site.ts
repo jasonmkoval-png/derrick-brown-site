@@ -40,21 +40,80 @@ export type NavItem = {
   tag?: string;
 };
 
-/** The menu. `showBlog` is true when at least one post is live (see lib/blog/public.ts). */
-export const navItems = (showBlog: boolean): NavItem[] => [
-  { label: "About", href: "/#about" },
-  { label: "Approach", href: "/#approach" },
-  // Only listed when there are testimonials to show (see data/testimonials.ts).
-  ...(SHOWN_TESTIMONIALS.length > 0 ? [{ label: "Testimonials", href: "/#testimonials" }] : []),
-  { label: "Packages", href: "/#packages" },
-  { label: "Locations", href: "/#locations" },
-  // Only listed when at least one FAQ has an answer (see data/faq.ts).
-  ...(SHOWN_FAQS.length > 0 ? [{ label: "FAQ", href: "/#faq" }] : []),
-  // Only listed when at least one blog post is published (admin → Blog).
-  ...(showBlog ? [{ label: "Blog", href: "/blog" }] : []),
-  { label: "Sign In", href: "/account" },
-  { label: "Virtual Programs", href: VIRTUAL_PROGRAMS_URL, external: true, tag: "Soon" },
+/**
+ * Things that decide whether a link is shown. Build it with navContext();
+ * tests pass their own.
+ */
+export type NavContext = {
+  /** At least one blog post is live (see lib/blog/public.ts). */
+  blog: boolean;
+  /** At least one testimonial is shown (see data/testimonials.ts). */
+  testimonials: boolean;
+  /** At least one FAQ has an answer (see data/faq.ts). */
+  faq: boolean;
+};
+
+export const navContext = (showBlog: boolean): NavContext => ({
+  blog: showBlog,
+  testimonials: SHOWN_TESTIMONIALS.length > 0,
+  faq: SHOWN_FAQS.length > 0,
+});
+
+/**
+ * Every menu link, defined once. `show` hides a link when it has nothing to
+ * show; links without it are always listed.
+ */
+export const NAV_LINKS = {
+  packages: { label: "Packages", href: "/#packages" },
+  approach: { label: "Approach", href: "/#approach" },
+  locations: { label: "Locations", href: "/#locations" },
+  virtual: { label: "The Code: Virtual", href: VIRTUAL_PROGRAMS_URL, external: true, tag: "Soon" },
+  about: { label: "About Derrick", href: "/#about" },
+  testimonials: { label: "Testimonials", href: "/#testimonials", show: (c: NavContext) => c.testimonials },
+  faq: { label: "FAQ", href: "/#faq", show: (c: NavContext) => c.faq },
+  blog: { label: "Blog", href: "/blog", show: (c: NavContext) => c.blog },
+  signin: { label: "Sign In", href: "/account" },
+} satisfies Record<string, NavItem & { show?: (c: NavContext) => boolean }>;
+
+export type NavKey = keyof typeof NAV_LINKS;
+
+/**
+ * The header's dropdown menus, in order. To move a link to another menu,
+ * move its name from one `items` list to the other. A menu whose links are
+ * all hidden is not shown.
+ */
+export const NAV_GROUPS: { title: string; items: NavKey[] }[] = [
+  { title: "Training", items: ["packages", "approach", "locations", "virtual"] },
+  { title: "About", items: ["about", "testimonials", "faq", "blog"] },
 ];
+
+/** Links shown on their own in the header, next to "Book a session". */
+export const NAV_STANDALONE: NavKey[] = ["signin"];
+
+/** The footer's "Explore" list, in its own order. */
+export const FOOTER_LINKS: NavKey[] = [
+  "about", "approach", "testimonials", "packages", "locations", "faq", "blog", "signin", "virtual",
+];
+
+export type NavGroup = { title: string; items: NavItem[] };
+
+/** The links from `keys` that are shown, as plain items. */
+export const navLinks = (keys: NavKey[], ctx: NavContext): NavItem[] =>
+  keys.flatMap((key) => {
+    const link: NavItem & { show?: (c: NavContext) => boolean } = NAV_LINKS[key];
+    if (link.show && !link.show(ctx)) return [];
+    const { label, href, external, tag } = link;
+    return [{ label, href, ...(external ? { external } : {}), ...(tag ? { tag } : {}) }];
+  });
+
+/** The header menus with hidden links removed, and empty menus left out. */
+export const navGroups = (ctx: NavContext, groups = NAV_GROUPS): NavGroup[] =>
+  groups
+    .map((g) => ({ title: g.title, items: navLinks(g.items, ctx) }))
+    .filter((g) => g.items.length > 0);
+
+/** Footer list. `showBlog` is true when at least one post is live. */
+export const navItems = (showBlog: boolean): NavItem[] => navLinks(FOOTER_LINKS, navContext(showBlog));
 
 export const BOOK_HREF = "/book";
 
